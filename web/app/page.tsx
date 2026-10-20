@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type CheckDimension =
   | "grade_level_fit"
@@ -49,6 +49,29 @@ type Message =
 
 type InterviewTurn = { role: "ai" | "prompter"; message: string };
 
+// The intake questionnaire the teacher fills in before the screener. The bank
+// is served by GET /api/questionnaire so these questions can't drift from the
+// ones the pipeline reads answers from (pipeline/questionnaire.py).
+type QuestionType = "text" | "one" | "many";
+
+type IntakeQuestion = {
+  id: string;
+  section: string;
+  type: QuestionType;
+  question: string;
+  help?: string;
+  placeholder?: string;
+  options?: string[];
+};
+
+type IntakeSection = { key: string; name: string };
+
+type QuestionBank = { sections: IntakeSection[]; questions: IntakeQuestion[] };
+
+// Chip answers are a list, free-text answers a string -- matches the shape
+// pipeline/questionnaire.py normalizes.
+type IntakeAnswers = Record<string, string | string[]>;
+
 type RoadmapDay = {
   day: number;
   title: string;
@@ -68,10 +91,10 @@ type Roadmap = {
 };
 
 const VERDICT_STYLE: Record<Assessment["verdict"], string> = {
-  feasible: "bg-emerald-400/10 text-emerald-300 border-emerald-400/30",
-  feasible_with_changes: "bg-amber-400/10 text-amber-300 border-amber-400/30",
-  needs_more_info: "bg-sky-400/10 text-sky-300 border-sky-400/30",
-  not_feasible: "bg-red-400/10 text-red-300 border-red-400/30",
+  feasible: "bg-emerald-400/10 text-emerald-700 border-emerald-400/30",
+  feasible_with_changes: "bg-amber-400/10 text-amber-700 border-amber-400/30",
+  needs_more_info: "bg-sky-400/10 text-sky-700 border-sky-400/30",
+  not_feasible: "bg-red-400/10 text-red-700 border-red-400/30",
 };
 
 const VERDICT_LABEL: Record<Assessment["verdict"], string> = {
@@ -151,13 +174,13 @@ type CurriculumReview = {
 };
 
 const SLIDE_LAYOUT_STYLE: Record<RestructuredSlideLayout, string> = {
-  TITLE_AND_BODY: "bg-indigo-400/10 text-indigo-300 border-indigo-400/30",
-  Statement: "bg-sky-400/10 text-sky-300 border-sky-400/30",
-  Section: "bg-amber-400/10 text-amber-300 border-amber-400/30",
-  "Frame Only": "bg-white/10 text-white/60 border-white/20",
-  "Title Only": "bg-white/10 text-white/60 border-white/20",
-  "Agenda Numbered": "bg-emerald-400/10 text-emerald-300 border-emerald-400/30",
-  "Title & Bullets": "bg-white/10 text-white/60 border-white/20",
+  TITLE_AND_BODY: "bg-indigo-400/10 text-indigo-700 border-indigo-400/30",
+  Statement: "bg-sky-400/10 text-sky-700 border-sky-400/30",
+  Section: "bg-amber-400/10 text-amber-700 border-amber-400/30",
+  "Frame Only": "bg-white/65 text-[#2B2419]/65 border-[#6E5E42]/30",
+  "Title Only": "bg-white/65 text-[#2B2419]/65 border-[#6E5E42]/30",
+  "Agenda Numbered": "bg-emerald-400/10 text-emerald-700 border-emerald-400/30",
+  "Title & Bullets": "bg-white/65 text-[#2B2419]/65 border-[#6E5E42]/30",
 };
 
 const LEVEL_LABEL: Record<Level, string> = {
@@ -167,9 +190,9 @@ const LEVEL_LABEL: Record<Level, string> = {
 };
 
 const LEVEL_STYLE: Record<Level, string> = {
-  level_1: "bg-cyan-400/10 text-cyan-300 border-cyan-400/30",
-  level_2: "bg-violet-400/10 text-violet-300 border-violet-400/30",
-  level_3: "bg-pink-400/10 text-pink-300 border-pink-400/30",
+  level_1: "bg-cyan-400/10 text-cyan-700 border-cyan-400/30",
+  level_2: "bg-violet-400/10 text-violet-700 border-violet-400/30",
+  level_3: "bg-pink-400/10 text-pink-700 border-pink-400/30",
 };
 
 const SIGNAL_LABEL: Record<LevelSignalDimension, string> = {
@@ -194,15 +217,15 @@ function LevelBadge({ level }: { level: Level }) {
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
 function scoreColor(score: number): string {
-  if (score >= 70) return "text-emerald-400";
-  if (score >= 40) return "text-amber-400";
-  return "text-red-400";
+  if (score >= 70) return "text-emerald-600";
+  if (score >= 40) return "text-amber-600";
+  return "text-red-600";
 }
 
 function scoreBarColor(score: number): string {
-  if (score >= 70) return "bg-emerald-400";
-  if (score >= 40) return "bg-amber-400";
-  return "bg-red-400";
+  if (score >= 70) return "bg-emerald-500";
+  if (score >= 40) return "bg-amber-500";
+  return "bg-red-500";
 }
 
 function ChevronIcon({ className }: { className?: string }) {
@@ -283,7 +306,7 @@ function AssessmentCard({
   return (
     <div className="space-y-5">
       {assessment.mock && (
-        <div className="rounded-xl border border-purple-400/30 bg-purple-400/10 px-3 py-2 text-xs font-medium text-purple-200">
+        <div className="rounded-xl border border-purple-400/30 bg-purple-400/10 px-3 py-2 text-xs font-medium text-purple-800">
           MOCK MODE — this is randomized placeholder data. No API call was
           made and nothing here reflects a real screening.
         </div>
@@ -299,13 +322,13 @@ function AssessmentCard({
         {level && <LevelBadge level={level} />}
         <span className={`text-2xl font-bold tabular-nums ${scoreColor(assessment.overall_score)}`}>
           {assessment.overall_score}
-          <span className="text-sm font-medium text-white/40">/100</span>
+          <span className="text-sm font-medium text-[#2B2419]/50">/100</span>
         </span>
         {(assessment.suggested_parts ?? []).length > 0 && (
           <button
             type="button"
             onClick={() => onShowParts(assessment.suggested_parts)}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300 transition-colors hover:bg-amber-400/20"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-400/20"
           >
             <CartIcon className="h-3.5 w-3.5" />
             Suggested parts ({assessment.suggested_parts.length})
@@ -314,17 +337,17 @@ function AssessmentCard({
       </div>
 
       {assessment.safety_override && (
-        <p className="flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm font-medium text-red-300">
+        <p className="flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm font-medium text-red-700">
           <WarningIcon className="mt-0.5 h-4 w-4 shrink-0" />
           Safety scored too low — this overrides every other dimension, regardless of score.
         </p>
       )}
 
-      <p className="text-[15px] leading-relaxed text-white/90">{assessment.summary}</p>
+      <p className="text-[15px] leading-relaxed text-[#2B2419]/90">{assessment.summary}</p>
 
       {assessment.blocking_issues.length > 0 && (
         <Section title="Blocking issues" accent="border-red-400/50">
-          <ul className="list-disc space-y-1 pl-5 text-red-300/90">
+          <ul className="list-disc space-y-1 pl-5 text-red-700/90">
             {assessment.blocking_issues.map((issue, i) => (
               <li key={i}>{issue}</li>
             ))}
@@ -334,7 +357,7 @@ function AssessmentCard({
 
       {assessment.open_questions.length > 0 && (
         <Section title="Open questions" accent="border-sky-400/50">
-          <ul className="list-disc space-y-1 pl-5 text-white/80">
+          <ul className="list-disc space-y-1 pl-5 text-[#2B2419]/80">
             {assessment.open_questions.map((q, i) => (
               <li key={i}>{q}</li>
             ))}
@@ -344,7 +367,7 @@ function AssessmentCard({
 
       {assessment.suggested_changes.length > 0 && (
         <Section title="Suggested changes" accent="border-emerald-400/50">
-          <ul className="list-disc space-y-1 pl-5 text-white/80">
+          <ul className="list-disc space-y-1 pl-5 text-[#2B2419]/80">
             {assessment.suggested_changes.map((c, i) => (
               <li key={i}>{c}</li>
             ))}
@@ -352,26 +375,26 @@ function AssessmentCard({
         </Section>
       )}
 
-      <details className="group rounded-xl border border-white/10 bg-white/[0.03] p-3.5 open:bg-white/[0.05]">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-white/80 marker:content-none [&::-webkit-details-marker]:hidden">
+      <details className="group rounded-xl border border-[#6E5E42]/20 bg-white/40 p-3.5 open:bg-white/55">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-[#2B2419]/80 marker:content-none [&::-webkit-details-marker]:hidden">
           Full rubric breakdown (weighted decision matrix)
-          <ChevronIcon className="h-4 w-4 shrink-0 text-white/40 transition-transform duration-200 group-open:rotate-180" />
+          <ChevronIcon className="h-4 w-4 shrink-0 text-[#2B2419]/50 transition-transform duration-200 group-open:rotate-180" />
         </summary>
-        <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
+        <div className="mt-4 space-y-4 border-t border-[#6E5E42]/20 pt-4">
           {(Object.keys(CHECK_LABELS) as CheckDimension[]).map((dim) => {
             const check = assessment.checks[dim];
             return (
               <div key={dim} className="text-sm">
-                <div className="flex items-center justify-between font-medium text-white/80">
+                <div className="flex items-center justify-between font-medium text-[#2B2419]/80">
                   <span>
                     {CHECK_LABELS[dim]}
                     {check.weight !== null && (
-                      <span className="ml-2 text-xs font-normal text-white/35">
+                      <span className="ml-2 text-xs font-normal text-[#2B2419]/45">
                         {check.weight}% weight
                       </span>
                     )}
                     {check.weight === null && (
-                      <span className="ml-2 text-xs font-normal text-white/35">
+                      <span className="ml-2 text-xs font-normal text-[#2B2419]/45">
                         hard gate
                       </span>
                     )}
@@ -380,13 +403,13 @@ function AssessmentCard({
                     {check.score}
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/65">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${scoreBarColor(check.score)}`}
                     style={{ width: `${check.score}%` }}
                   />
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-white/50">{check.notes}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#2B2419]/55">{check.notes}</p>
               </div>
             );
           })}
@@ -399,7 +422,7 @@ function AssessmentCard({
 function Section({ title, accent, children }: { title: string; accent: string; children: React.ReactNode }) {
   return (
     <div className={`border-l-2 ${accent} pl-3`}>
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-white/50">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#2B2419]/55">
         {title}
       </h3>
       <div className="mt-1.5 text-sm">{children}</div>
@@ -412,7 +435,7 @@ function ClassificationCard({ classification }: { classification: LevelClassific
   return (
     <div className="space-y-4">
       {mock && (
-        <div className="rounded-xl border border-purple-400/30 bg-purple-400/10 px-3 py-2 text-xs font-medium text-purple-200">
+        <div className="rounded-xl border border-purple-400/30 bg-purple-400/10 px-3 py-2 text-xs font-medium text-purple-800">
           MOCK MODE — this is randomized placeholder data. No API call was
           made and nothing here reflects a real classification.
         </div>
@@ -420,20 +443,20 @@ function ClassificationCard({ classification }: { classification: LevelClassific
       <div className="flex flex-wrap items-center gap-3">
         <LevelBadge level={level} />
       </div>
-      <p className="text-[15px] leading-relaxed text-white/90">{summary}</p>
-      <details className="group rounded-xl border border-white/10 bg-white/[0.03] p-3.5 open:bg-white/[0.05]">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-white/80 marker:content-none [&::-webkit-details-marker]:hidden">
+      <p className="text-[15px] leading-relaxed text-[#2B2419]/90">{summary}</p>
+      <details className="group rounded-xl border border-[#6E5E42]/20 bg-white/40 p-3.5 open:bg-white/55">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-[#2B2419]/80 marker:content-none [&::-webkit-details-marker]:hidden">
           Pugh matrix (how this was decided)
-          <ChevronIcon className="h-4 w-4 shrink-0 text-white/40 transition-transform duration-200 group-open:rotate-180" />
+          <ChevronIcon className="h-4 w-4 shrink-0 text-[#2B2419]/50 transition-transform duration-200 group-open:rotate-180" />
         </summary>
-        <div className="mt-4 space-y-5 border-t border-white/10 pt-4">
+        <div className="mt-4 space-y-5 border-t border-[#6E5E42]/20 pt-4">
           {(["level_2", "level_3"] as const).map((candidate) => (
             <div key={candidate} className="text-sm">
-              <div className="flex items-center justify-between font-medium text-white/80">
+              <div className="flex items-center justify-between font-medium text-[#2B2419]/80">
                 <span>{LEVEL_LABEL[candidate]} vs. Guided (datum)</span>
                 <span
                   className={`font-semibold tabular-nums ${
-                    matrix[candidate].net_score > 0 ? "text-emerald-400" : "text-white/40"
+                    matrix[candidate].net_score > 0 ? "text-emerald-600" : "text-[#2B2419]/50"
                   }`}
                 >
                   net {matrix[candidate].net_score > 0 ? "+" : ""}
@@ -442,18 +465,18 @@ function ClassificationCard({ classification }: { classification: LevelClassific
               </div>
               <div className="mt-2 space-y-1">
                 {Object.entries(matrix[candidate].criteria).map(([dim, c]) => (
-                  <div key={dim} className="flex items-center justify-between text-xs text-white/60">
+                  <div key={dim} className="flex items-center justify-between text-xs text-[#2B2419]/65">
                     <span>{SIGNAL_LABEL[dim as LevelSignalDimension]}</span>
                     <span className="flex items-center gap-2 tabular-nums">
                       <span>{c.score}</span>
                       <span
                         className={
-                          c.relative > 0 ? "text-emerald-400" : c.relative < 0 ? "text-red-400" : "text-white/30"
+                          c.relative > 0 ? "text-emerald-600" : c.relative < 0 ? "text-red-600" : "text-[#2B2419]/40"
                         }
                       >
                         {c.relative > 0 ? "▲" : c.relative < 0 ? "▼" : "–"}
                       </span>
-                      <span className="text-white/30">×{c.weight}</span>
+                      <span className="text-[#2B2419]/40">×{c.weight}</span>
                     </span>
                   </div>
                 ))}
@@ -470,8 +493,8 @@ function ReviewItemList({ items }: { items: ReviewItem[] }) {
   return (
     <ul className="space-y-2">
       {items.map((entry, i) => (
-        <li key={i} className="text-white/80">
-          <span className="font-medium text-white/90">{entry.item}</span> — {entry.reason}
+        <li key={i} className="text-[#2B2419]/80">
+          <span className="font-medium text-[#2B2419]/90">{entry.item}</span> — {entry.reason}
         </li>
       ))}
     </ul>
@@ -482,7 +505,7 @@ function RestructuredOutlineView({ days }: { days: RestructuredDay[] }) {
   if (days.length === 0) return null;
   return (
     <Section title="Restructured into the house format" accent="border-indigo-400/50">
-      <p className="mb-3 text-xs text-white/50">
+      <p className="mb-3 text-xs text-[#2B2419]/55">
         Same content, reorganized onto the STEM is FUN day-arc and slide-layout skeleton — every
         slide traces back to something already in the original submission.
       </p>
@@ -490,43 +513,43 @@ function RestructuredOutlineView({ days }: { days: RestructuredDay[] }) {
         {days.map((day) => (
           <details
             key={day.day}
-            className="group rounded-xl border border-white/10 bg-white/[0.03] p-3.5 open:bg-white/[0.05]"
+            className="group rounded-xl border border-[#6E5E42]/20 bg-white/40 p-3.5 open:bg-white/55"
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-white/80 marker:content-none [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium text-[#2B2419]/80 marker:content-none [&::-webkit-details-marker]:hidden">
               <span className="flex items-center gap-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-sky-500 text-xs font-bold text-[#0a1f44]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-sky-500 text-xs font-bold text-[#2B2419]">
                   {day.day}
                 </span>
                 {day.title}
               </span>
-              <span className="flex items-center gap-2 text-xs font-normal text-white/40">
+              <span className="flex items-center gap-2 text-xs font-normal text-[#2B2419]/50">
                 {day.slides.length} slides
                 <ChevronIcon className="h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180" />
               </span>
             </summary>
-            <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+            <div className="mt-3 space-y-2 border-t border-[#6E5E42]/20 pt-3">
               {day.slides.map((slide) => (
                 <div
                   key={slide.order}
-                  className="rounded-lg border border-white/10 bg-white/[0.02] p-3 text-sm"
+                  className="rounded-lg border border-[#6E5E42]/20 bg-white/35 p-3 text-sm"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-white/40">#{slide.order}</span>
+                    <span className="text-xs font-semibold text-[#2B2419]/50">#{slide.order}</span>
                     <span
                       className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${SLIDE_LAYOUT_STYLE[slide.layout]}`}
                     >
                       {slide.layout}
                     </span>
-                    <span className="text-[11px] uppercase tracking-wider text-white/30">
+                    <span className="text-[11px] uppercase tracking-wider text-[#2B2419]/40">
                       {slide.type.replace("_", " ")}
                     </span>
                   </div>
-                  <p className="mt-1.5 font-medium text-white/90">{slide.title}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-white/70">{slide.content}</p>
+                  <p className="mt-1.5 font-medium text-[#2B2419]/90">{slide.title}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-[#2B2419]/70">{slide.content}</p>
                   {slide.speaker_notes && (
-                    <p className="mt-1.5 text-xs italic text-white/45">{slide.speaker_notes}</p>
+                    <p className="mt-1.5 text-xs italic text-[#2B2419]/50">{slide.speaker_notes}</p>
                   )}
-                  <p className="mt-1.5 text-[11px] text-white/35">
+                  <p className="mt-1.5 text-[11px] text-[#2B2419]/45">
                     Source: {slide.source_reference}
                   </p>
                 </div>
@@ -542,13 +565,13 @@ function RestructuredOutlineView({ days }: { days: RestructuredDay[] }) {
 function ReviewCard({ review }: { review: CurriculumReview }) {
   return (
     <div className="space-y-5">
-      <p className="flex items-start gap-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-sm font-medium text-sky-300">
+      <p className="flex items-start gap-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-sm font-medium text-sky-700">
         These are observations, not a rewrite — you decide what to act on.
       </p>
-      <p className="text-[15px] leading-relaxed text-white/90">{review.summary}</p>
+      <p className="text-[15px] leading-relaxed text-[#2B2419]/90">{review.summary}</p>
       {review.strengths.length > 0 && (
         <Section title="Strengths" accent="border-emerald-400/50">
-          <ul className="list-disc space-y-1 pl-5 text-white/80">
+          <ul className="list-disc space-y-1 pl-5 text-[#2B2419]/80">
             {review.strengths.map((s, i) => (
               <li key={i}>{s}</li>
             ))}
@@ -572,7 +595,7 @@ function ReviewCard({ review }: { review: CurriculumReview }) {
       )}
       {review.open_questions.length > 0 && (
         <Section title="Open questions" accent="border-sky-400/50">
-          <ul className="list-disc space-y-1 pl-5 text-white/80">
+          <ul className="list-disc space-y-1 pl-5 text-[#2B2419]/80">
             {review.open_questions.map((q, i) => (
               <li key={i}>{q}</li>
             ))}
@@ -594,7 +617,7 @@ function ReviewPromptForm({
   const [constraints, setConstraints] = useState("");
   return (
     <div className="space-y-3">
-      <p className="text-sm text-white/70">
+      <p className="text-sm text-[#2B2419]/70">
         This looks like an already-completed project or curriculum. Any constraints for the
         review? (time limit, different age group, materials change — optional)
       </p>
@@ -603,7 +626,7 @@ function ReviewPromptForm({
           value={constraints}
           onChange={(e) => setConstraints(e.target.value)}
           placeholder="e.g. need to cut to 3 sessions"
-          className="flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white placeholder:text-white/35 outline-none focus:border-white/25"
+          className="flex-1 rounded-full border border-[#6E5E42]/20 bg-white/45 px-4 py-2 text-sm text-[#2B2419] placeholder:text-[#2B2419]/45 outline-none focus:border-[#6E5E42]/40"
           disabled={busy}
         />
         <button
@@ -633,22 +656,22 @@ function RoadmapView({
       <div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold text-white">{roadmap.title}</h3>
+            <h3 className="text-lg font-semibold text-[#2B2419]">{roadmap.title}</h3>
             {level && <LevelBadge level={level} />}
           </div>
           {(roadmap.shopping_list ?? []).length > 0 && (
             <button
               type="button"
               onClick={() => onShowParts(roadmap.shopping_list)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300 transition-colors hover:bg-amber-400/20"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-400/20"
             >
               <CartIcon className="h-3.5 w-3.5" />
               Shopping list ({roadmap.shopping_list.length})
             </button>
           )}
         </div>
-        <p className="mt-1 text-sm text-white/60">
-          <span className="font-medium text-white/80">
+        <p className="mt-1 text-sm text-[#2B2419]/65">
+          <span className="font-medium text-[#2B2419]/80">
             {roadmap.total_sessions} sessions x {roadmap.session_length_minutes} min
           </span>{" "}
           — {roadmap.duration_summary}
@@ -657,18 +680,18 @@ function RoadmapView({
 
       <div className="space-y-3">
         {roadmap.days.map((day) => (
-          <div key={day.day} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <div key={day.day} className="rounded-xl border border-[#6E5E42]/20 bg-white/40 p-4">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-xs font-bold text-[#0a1f44]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-xs font-bold text-[#2B2419]">
                 {day.day}
               </span>
-              <p className="text-sm font-medium text-white">{day.title}</p>
+              <p className="text-sm font-medium text-[#2B2419]">{day.title}</p>
             </div>
-            <p className="mt-2 text-sm text-white/70">{day.summary}</p>
+            <p className="mt-2 text-sm text-[#2B2419]/70">{day.summary}</p>
             {day.key_activities.length > 0 && (
               <div className="mt-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-white/40">Activities</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-white/70">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#2B2419]/50">Activities</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-[#2B2419]/70">
                   {day.key_activities.map((a, i) => (
                     <li key={i}>{a}</li>
                   ))}
@@ -677,8 +700,8 @@ function RoadmapView({
             )}
             {day.materials.length > 0 && (
               <div className="mt-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-white/40">Materials</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-white/70">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#2B2419]/50">Materials</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-[#2B2419]/70">
                   {day.materials.map((m, i) => (
                     <li key={i}>{m}</li>
                   ))}
@@ -691,7 +714,7 @@ function RoadmapView({
 
       {roadmap.open_questions.length > 0 && (
         <Section title="Open questions" accent="border-sky-400/50">
-          <ul className="list-disc space-y-1 pl-5 text-white/80">
+          <ul className="list-disc space-y-1 pl-5 text-[#2B2419]/80">
             {roadmap.open_questions.map((q, i) => (
               <li key={i}>{q}</li>
             ))}
@@ -702,21 +725,244 @@ function RoadmapView({
   );
 }
 
+function QuestionnaireStage({
+  bank,
+  answers,
+  setAnswers,
+  onFinish,
+  onSkipAll,
+}: {
+  bank: QuestionBank;
+  answers: IntakeAnswers;
+  setAnswers: React.Dispatch<React.SetStateAction<IntakeAnswers>>;
+  onFinish: () => void;
+  onSkipAll: () => void;
+}) {
+  const [at, setAt] = useState(0);
+  const questions = bank.questions;
+  const q = questions[at];
+  const sectionName = bank.sections.find((s) => s.key === q.section)?.name ?? q.section;
+  const isLast = at === questions.length - 1;
+
+  const picked = Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : [];
+  const typed = typeof answers[q.id] === "string" ? (answers[q.id] as string) : "";
+  const noteKey = `${q.id}__note`;
+  const note = typeof answers[noteKey] === "string" ? (answers[noteKey] as string) : "";
+
+  // The idea itself is the one answer the screener can't run without.
+  const ideaMissing = q.id === "idea_text" && !typed.trim();
+
+  function toggle(option: string) {
+    setAnswers((prev) => {
+      const current = Array.isArray(prev[q.id]) ? (prev[q.id] as string[]) : [];
+      if (q.type === "one") {
+        return { ...prev, [q.id]: current.includes(option) ? [] : [option] };
+      }
+      return {
+        ...prev,
+        [q.id]: current.includes(option)
+          ? current.filter((o) => o !== option)
+          : [...current, option],
+      };
+    });
+  }
+
+  function advance(step: number) {
+    const next = at + step;
+    if (next < 0) return;
+    if (next >= questions.length) {
+      onFinish();
+      return;
+    }
+    setAt(next);
+  }
+
+  function skip() {
+    setAnswers((prev) => ({ ...prev, [q.id]: q.type === "text" ? "" : [] }));
+    if (isLast) onFinish();
+    else setAt(at + 1);
+  }
+
+  const answeredCount = questions.filter((item) => {
+    const a = answers[item.id];
+    return Array.isArray(a) ? a.length > 0 : typeof a === "string" && a.trim().length > 0;
+  }).length;
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="mb-4">
+        <div className="mb-2 flex items-baseline justify-between text-xs">
+          <span className="font-medium uppercase tracking-wider text-sky-700">{sectionName}</span>
+          <span className="tabular-nums text-[#2B2419]/50">
+            {at + 1} of {questions.length}
+          </span>
+        </div>
+        <div className="h-1 overflow-hidden rounded-full bg-white/65">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-500 transition-all duration-300"
+            style={{ width: `${(answeredCount / questions.length) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      <div
+        key={q.id}
+        className="animate-fade-in rounded-2xl border border-[#6E5E42]/20 bg-white/50 px-5 py-5 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm"
+      >
+        <h2 className="text-lg font-semibold leading-snug text-[#2B2419]">{q.question}</h2>
+        {q.help && <p className="mt-2 text-sm leading-relaxed text-[#2B2419]/55">{q.help}</p>}
+
+        {q.type !== "text" && q.options && (
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {q.options.map((option) => {
+                const on = picked.includes(option);
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role={q.type === "one" ? "radio" : "checkbox"}
+                    aria-checked={on}
+                    onClick={() => toggle(option)}
+                    className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+                      on
+                        ? "border-sky-500 bg-sky-400/35 font-medium text-[#2B2419]"
+                        : "border-[#6E5E42]/25 text-[#2B2419]/70 hover:border-[#6E5E42]/50 hover:text-[#2B2419]"
+                    }`}
+                  >
+                    {option}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs text-[#2B2419]/45">
+              {q.type === "one"
+                ? "Pick the closest one, or add anything else below."
+                : "Pick as many as apply, or none. Add anything else below."}
+            </p>
+          </>
+        )}
+
+        <textarea
+          id={`intake-${q.id}`}
+          value={q.type === "text" ? typed : note}
+          onChange={(e) =>
+            setAnswers((prev) => ({
+              ...prev,
+              [q.type === "text" ? q.id : noteKey]: e.target.value,
+            }))
+          }
+          placeholder={
+            q.type === "text" ? q.placeholder ?? "Your answer…" : "Anything else about this? (optional)"
+          }
+          rows={q.type === "text" ? 4 : 2}
+          className="mt-4 w-full resize-y rounded-xl border border-[#6E5E42]/20 bg-white/40 px-3.5 py-2.5 text-sm text-[#2B2419] placeholder:text-[#2B2419]/40 outline-none transition-colors focus:border-[#6E5E42]/45"
+        />
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#6E5E42]/20 pt-4">
+          <button
+            type="button"
+            onClick={() => advance(-1)}
+            disabled={at === 0}
+            className="rounded-full border border-[#6E5E42]/25 px-4 py-2 text-sm text-[#2B2419]/70 transition-colors enabled:hover:border-[#6E5E42]/50 enabled:hover:text-[#2B2419] disabled:opacity-25"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={skip}
+            className="rounded-full px-3 py-2 text-sm text-[#2B2419]/50 underline decoration-[#6E5E42]/40 underline-offset-4 transition-colors hover:text-[#2B2419]/70"
+          >
+            I&rsquo;m not sure yet
+          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => advance(1)}
+              disabled={ideaMissing}
+              title={ideaMissing ? "The screener needs your idea to start from." : undefined}
+              className="rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 px-5 py-2 text-sm font-medium text-white shadow-md shadow-sky-500/20 transition-transform enabled:hover:scale-105 disabled:opacity-30"
+            >
+              {isLast ? "Finish" : "Next"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 text-center">
+        <button
+          type="button"
+          onClick={onSkipAll}
+          disabled={!String(answers["idea_text"] ?? "").trim()}
+          className="text-xs text-[#2B2419]/45 underline decoration-[#6E5E42]/35 underline-offset-4 transition-colors enabled:hover:text-[#2B2419]/65 disabled:opacity-40"
+        >
+          Skip the rest and screen my idea now
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Page() {
-  const [mode, setMode] = useState<"screen" | "interview">("screen");
+  // The questionnaire runs first; the screener opens once it's done or skipped.
+  const [stage, setStage] = useState<"questionnaire" | "screener">("questionnaire");
+  const [bank, setBank] = useState<QuestionBank | null>(null);
+  const [bankError, setBankError] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<IntakeAnswers>({});
 
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [partsPanelOpen, setPartsPanelOpen] = useState(false);
   const [partsPanelItems, setPartsPanelItems] = useState<SuggestedPart[]>([]);
   const [sessionLevel, setSessionLevel] = useState<Level | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/questionnaire`);
+        if (!res.ok) throw new Error(`Server returned ${res.status}`);
+        const loaded: QuestionBank = await res.json();
+        if (live) setBank(loaded);
+      } catch (err) {
+        // Without the bank there's no form to show, so fall through to the
+        // screener rather than stranding the teacher on a dead screen.
+        if (live) {
+          setBankError(err instanceof Error ? err.message : "Could not load the questions.");
+          setStage("screener");
+        }
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Only real answers travel to the API; the "__note" keys are UI-side detail
+  // that pipeline/questionnaire.py has no question id for.
+  function intakePayload(): IntakeAnswers | null {
+    const out: IntakeAnswers = {};
+    for (const [key, value] of Object.entries(answers)) {
+      if (key.endsWith("__note")) continue;
+      const empty = Array.isArray(value) ? value.length === 0 : !String(value).trim();
+      if (empty) continue;
+      const noteText = answers[`${key}__note`];
+      if (Array.isArray(value) && typeof noteText === "string" && noteText.trim()) {
+        out[key] = [...value, noteText.trim()];
+      } else {
+        out[key] = value;
+      }
+    }
+    return Object.keys(out).length ? out : null;
+  }
 
   const [interviewIdea, setInterviewIdea] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<InterviewTurn[]>([]);
   const [interviewStatus, setInterviewStatus] = useState<"asking" | "ready">("asking");
   const [interviewInput, setInterviewInput] = useState("");
   const [interviewBusy, setInterviewBusy] = useState(false);
+  const [interviewStarting, setInterviewStarting] = useState(false);
   const [roadmap, setRoadmap] = useState<Roadmap | null>(null);
   const [roadmapBusy, setRoadmapBusy] = useState(false);
   const [roadmapError, setRoadmapError] = useState<string | null>(null);
@@ -733,13 +979,21 @@ export default function Page() {
     setRoadmap(null);
     setRoadmapError(null);
     setSessionLevel(null);
+    setSuggestions([]);
+    setInterviewStarting(false);
+    setInterviewInput("");
   }
 
   async function handleInterviewSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const text = interviewInput.trim();
+    await sendInterviewAnswer(interviewInput);
+  }
+
+  async function sendInterviewAnswer(raw: string) {
+    const text = raw.trim();
     if (!text || interviewBusy) return;
     setInterviewInput("");
+    setSuggestions([]);
     setInterviewBusy(true);
 
     const isFirstMessage = interviewIdea === null;
@@ -778,14 +1032,20 @@ export default function Page() {
           idea,
           transcript: nextTranscript,
           level: level === "level_1" || level === "level_2" ? level : null,
+          intake: intakePayload(),
         }),
       });
       if (!res.ok) {
         throw new Error(`Server returned ${res.status}`);
       }
-      const turn: { status: "asking" | "ready"; message: string } = await res.json();
+      const turn: {
+        status: "asking" | "ready";
+        message: string;
+        suggested_answers?: string[];
+      } = await res.json();
       setTranscript((prev) => [...prev, { role: "ai", message: turn.message }]);
       setInterviewStatus(turn.status);
+      setSuggestions(Array.isArray(turn.suggested_answers) ? turn.suggested_answers : []);
     } catch (err) {
       setTranscript((prev) => [
         ...prev,
@@ -808,6 +1068,7 @@ export default function Page() {
           idea: interviewIdea,
           transcript,
           level: sessionLevel === "level_1" || sessionLevel === "level_2" ? sessionLevel : null,
+          intake: intakePayload(),
         }),
       });
       if (!res.ok) {
@@ -822,12 +1083,7 @@ export default function Page() {
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const idea = input.trim();
-    if (!idea || busy) return;
-
-    setInput("");
+  async function runScreening(idea: string) {
     setBusy(true);
     setMessages((prev) => [
       ...prev,
@@ -879,7 +1135,7 @@ export default function Page() {
       const res = await fetch(`${API_BASE}/api/screen-idea`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idea }),
+        body: JSON.stringify({ idea, intake: intakePayload() }),
       });
       if (!res.ok) {
         throw new Error(`Server returned ${res.status}`);
@@ -889,6 +1145,9 @@ export default function Page() {
         ...prev.slice(0, -1),
         { role: "assistant", status: "done", assessment, level: level as Level },
       ]);
+      // Screening and roadmap-building are one flow: carry straight on into
+      // the interview rather than making the teacher find a second tab.
+      await openInterview(idea, level);
     } catch (err) {
       setMessages((prev) => [
         ...prev.slice(0, -1),
@@ -901,6 +1160,62 @@ export default function Page() {
     } finally {
       setBusy(false);
     }
+  }
+
+  // Opens the clarifying interview on an idea that's already been screened, and
+  // asks the first question itself -- the idea is known, so there's nothing to
+  // prompt the teacher for before Claude can start.
+  async function openInterview(idea: string, level: Level | null) {
+    setInterviewIdea(idea);
+    setInterviewStarting(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/interview-turn`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idea,
+          transcript: [],
+          level: level === "level_1" || level === "level_2" ? level : null,
+          intake: intakePayload(),
+        }),
+      });
+      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+      const turn: {
+        status: "asking" | "ready";
+        message: string;
+        suggested_answers?: string[];
+      } = await res.json();
+      setTranscript([{ role: "ai", message: turn.message }]);
+      setInterviewStatus(turn.status);
+      setSuggestions(Array.isArray(turn.suggested_answers) ? turn.suggested_answers : []);
+    } catch (err) {
+      setTranscript([
+        {
+          role: "ai",
+          message:
+            err instanceof Error
+              ? `Couldn't start the follow-up questions: ${err.message}`
+              : "Couldn't start the follow-up questions.",
+        },
+      ]);
+    } finally {
+      setInterviewStarting(false);
+    }
+  }
+
+  function startOver() {
+    setMessages([]);
+    setAnswers({});
+    resetInterview();
+    setStage("questionnaire");
+  }
+
+  // The handoff out of the questionnaire: the first answer is the idea, so the
+  // screener starts on it immediately rather than asking for it a second time.
+  async function leaveQuestionnaire() {
+    const idea = String(answers["idea_text"] ?? "").trim();
+    setStage("screener");
+    if (idea) await runScreening(idea);
   }
 
   async function handleReviewSubmit(curriculumText: string, constraints: string) {
@@ -936,16 +1251,18 @@ export default function Page() {
 
   return (
     <div className="relative isolate flex flex-1 flex-col overflow-hidden">
+      {/* Warm glows sitting behind the glass. Low alpha so they tint the cream
+          rather than colour it -- cool hues read as grey stains on this ground. */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-24 -left-16 h-72 w-72 rounded-full bg-rose-400/15 blur-3xl" />
-        <div className="absolute -top-32 right-0 h-80 w-80 rounded-full bg-sky-400/20 blur-3xl" />
-        <div className="absolute bottom-10 left-0 h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="absolute bottom-0 right-10 h-72 w-72 rounded-full bg-amber-400/15 blur-3xl" />
+        <div className="absolute -top-24 -left-16 h-72 w-72 rounded-full bg-orange-300/30 blur-3xl" />
+        <div className="absolute -top-32 right-0 h-80 w-80 rounded-full bg-amber-200/45 blur-3xl" />
+        <div className="absolute bottom-10 left-0 h-64 w-64 rounded-full bg-teal-300/25 blur-3xl" />
+        <div className="absolute bottom-0 right-10 h-72 w-72 rounded-full bg-rose-300/25 blur-3xl" />
       </div>
 
       <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 md:py-10">
         <header className="flex items-center gap-4 pb-6">
-          <div className="shrink-0 rounded-2xl bg-white p-2 shadow-lg shadow-black/20">
+          <div className="shrink-0 rounded-2xl bg-white p-2 shadow-lg shadow-[#5A4A2E]/10">
             <Image
               src="/stem-is-fun-logo.png"
               alt="STEM is Fun"
@@ -956,54 +1273,41 @@ export default function Page() {
             />
           </div>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-white">
+            <h1 className="text-xl font-semibold tracking-tight text-[#2B2419]">
               Idea Screener
             </h1>
-            <p className="mt-0.5 text-sm text-white/60">
-              Screened for grade fit, materials, instructor capability, AI value, scope &amp; safety.
+            <p className="mt-0.5 text-sm text-[#2B2419]/65">
+              Five questions, a feasibility read, then a roadmap &mdash; in one pass.
             </p>
           </div>
         </header>
 
-        <div className="mb-4 flex gap-1 rounded-full border border-white/10 bg-white/5 p-1">
-          <button
-            type="button"
-            onClick={() => setMode("screen")}
-            className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
-              mode === "screen" ? "bg-white/10 text-white" : "text-white/50 hover:text-white/80"
-            }`}
-          >
-            Screen an idea
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("interview")}
-            disabled={sessionLevel === "level_3"}
-            title={
-              sessionLevel === "level_3"
-                ? "This session is a curriculum review -- there's no roadmap to build."
-                : undefined
-            }
-            className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
-              mode === "interview" ? "bg-white/10 text-white" : "text-white/50 hover:text-white/80"
-            }`}
-          >
-            Build a roadmap
-          </button>
-        </div>
+        {stage === "questionnaire" && bank && (
+          <QuestionnaireStage
+            bank={bank}
+            answers={answers}
+            setAnswers={setAnswers}
+            onFinish={leaveQuestionnaire}
+            onSkipAll={leaveQuestionnaire}
+          />
+        )}
 
-        {mode === "screen" && (
+        {stage === "questionnaire" && !bank && !bankError && (
+          <div className="rounded-2xl border border-[#6E5E42]/20 bg-white/40 px-5 py-4 text-sm text-[#2B2419]/55">
+            Loading the questions…
+          </div>
+        )}
+
+        {stage === "screener" && (
         <>
+        {bankError && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800">
+            <WarningIcon className="h-4 w-4 shrink-0" />
+            Couldn&rsquo;t load the intake questions ({bankError}) &mdash; screening without them.
+          </div>
+        )}
+
         <div className="flex-1 space-y-4 overflow-y-auto py-2">
-          {messages.length === 0 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 text-sm text-white/50">
-              <p className="mb-1 font-medium text-white/70">Try an idea:</p>
-              <p>&ldquo;Build a robotic arm that sorts LEGO bricks by color, for our summer coding camp.&rdquo;</p>
-              <p className="mt-2 text-white/40">
-                Already have a finished project or curriculum? Paste it here instead for feedback.
-              </p>
-            </div>
-          )}
           {messages.map((m, i) => {
             if (m.role === "user") {
               return (
@@ -1018,14 +1322,14 @@ export default function Page() {
             return (
               <div
                 key={i}
-                className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] px-5 py-4 shadow-xl shadow-black/20 backdrop-blur-sm"
+                className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm"
               >
                 {m.status === "classifying" && (
-                  <div className="flex items-center gap-2 text-sm text-white/50">
+                  <div className="flex items-center gap-2 text-sm text-[#2B2419]/55">
                     <span className="flex gap-1">
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400 [animation-delay:-0.3s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400 [animation-delay:-0.15s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600 [animation-delay:-0.3s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600 [animation-delay:-0.15s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600" />
                     </span>
                     Figuring out how much guidance you need…
                   </div>
@@ -1040,17 +1344,17 @@ export default function Page() {
                   />
                 )}
                 {m.status === "thinking" && (
-                  <div className="flex items-center gap-2 text-sm text-white/50">
+                  <div className="flex items-center gap-2 text-sm text-[#2B2419]/55">
                     <span className="flex gap-1">
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400 [animation-delay:-0.3s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400 [animation-delay:-0.15s]" />
-                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600 [animation-delay:-0.3s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600 [animation-delay:-0.15s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600" />
                     </span>
                     Screening idea…
                   </div>
                 )}
                 {m.status === "error" && (
-                  <div className="flex items-center gap-2 text-sm text-red-300">
+                  <div className="flex items-center gap-2 text-sm text-red-700">
                     <WarningIcon className="h-4 w-4 shrink-0" />
                     {m.content}
                   </div>
@@ -1062,52 +1366,18 @@ export default function Page() {
               </div>
             );
           })}
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="mt-4 flex items-center gap-2 rounded-full border border-white/10 bg-white/5 p-1.5 pl-5 shadow-lg shadow-black/20 transition-colors focus-within:border-white/25"
-        >
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Describe a STEM project idea…"
-            className="flex-1 bg-transparent py-2 text-sm text-white placeholder:text-white/35 outline-none"
-            disabled={busy}
-          />
-          <button
-            type="submit"
-            disabled={busy || !input.trim()}
-            aria-label="Send"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-md shadow-sky-500/20 transition-transform enabled:hover:scale-105 disabled:opacity-30"
-          >
-            <SendIcon className="h-4 w-4" />
-          </button>
-        </form>
-        </>
-        )}
-
-        {mode === "interview" && (
-        <>
-        <div className="flex-1 space-y-4 overflow-y-auto py-2">
-          {interviewIdea === null && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 text-sm text-white/50">
-              <p className="mb-1 font-medium text-white/70">Start with your idea:</p>
-              <p>
-                Claude will ask one follow-up question at a time, drilling toward specifics
-                (audience, timeline, materials, goals) until you say you&rsquo;re ready to
-                generate a day-by-day roadmap.
-              </p>
-            </div>
-          )}
-          {interviewIdea !== null && (
-            <div className="animate-fade-in ml-auto max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-sky-500 to-indigo-500 px-4 py-2.5 text-sm text-white shadow-lg shadow-sky-500/10">
-              {interviewIdea}
-            </div>
-          )}
-          {interviewIdea !== null && sessionLevel && (
-            <div className="flex justify-end">
-              <LevelBadge level={sessionLevel} />
+          {/* The interview continues in this same thread, directly below the
+              assessment -- screening and roadmap-building are one conversation. */}
+          {interviewStarting && (
+            <div className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-sm text-[#2B2419]/55">
+                <span className="flex gap-1">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600 [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600" />
+                </span>
+                Now let&rsquo;s fill in the gaps for your roadmap…
+              </div>
             </div>
           )}
           {transcript.map((turn, i) =>
@@ -1121,19 +1391,19 @@ export default function Page() {
             ) : (
               <div
                 key={i}
-                className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] px-5 py-4 text-sm text-white/90 shadow-xl shadow-black/20 backdrop-blur-sm"
+                className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-[#6E5E42]/20 bg-white/50 px-5 py-4 text-sm text-[#2B2419]/90 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm"
               >
                 {turn.message}
               </div>
             )
           )}
           {interviewBusy && (
-            <div className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] px-5 py-4 shadow-xl shadow-black/20 backdrop-blur-sm">
-              <div className="flex items-center gap-2 text-sm text-white/50">
+            <div className="animate-fade-in max-w-full rounded-2xl rounded-bl-md border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
+              <div className="flex items-center gap-2 text-sm text-[#2B2419]/55">
                 <span className="flex gap-1">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400 [animation-delay:-0.3s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400 [animation-delay:-0.15s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-400" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600 [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600 [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-sky-600" />
                 </span>
                 Thinking…
               </div>
@@ -1145,54 +1415,69 @@ export default function Page() {
                 type="button"
                 onClick={handleGenerateRoadmap}
                 disabled={roadmapBusy}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 px-4 py-2 text-sm font-medium text-[#0a1f44] shadow-lg shadow-emerald-500/20 transition-transform enabled:hover:scale-105 disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 px-4 py-2 text-sm font-medium text-[#2B2419] shadow-lg shadow-emerald-500/20 transition-transform enabled:hover:scale-105 disabled:opacity-40"
               >
                 {roadmapBusy ? "Generating roadmap…" : "Generate curriculum roadmap"}
               </button>
             </div>
           )}
           {roadmapError && (
-            <div className="animate-fade-in flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-300">
+            <div className="animate-fade-in flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-700">
               <WarningIcon className="h-4 w-4 shrink-0" />
               {roadmapError}
             </div>
           )}
           {roadmap && (
-            <div className="animate-fade-in max-w-full rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 shadow-xl shadow-black/20 backdrop-blur-sm">
+            <div className="animate-fade-in max-w-full rounded-2xl border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
               <RoadmapView roadmap={roadmap} level={sessionLevel ?? undefined} onShowParts={openPartsPanel} />
             </div>
           )}
         </div>
 
-        <form
-          onSubmit={handleInterviewSubmit}
-          className="mt-4 flex items-center gap-2 rounded-full border border-white/10 bg-white/5 p-1.5 pl-5 shadow-lg shadow-black/20 transition-colors focus-within:border-white/25"
-        >
-          <input
-            value={interviewInput}
-            onChange={(e) => setInterviewInput(e.target.value)}
-            placeholder={interviewIdea === null ? "Describe your idea…" : "Your answer…"}
-            className="flex-1 bg-transparent py-2 text-sm text-white placeholder:text-white/35 outline-none"
-            disabled={interviewBusy}
-          />
-          {interviewIdea !== null && (
+        {suggestions.length > 0 && !interviewBusy && interviewStatus === "asking" && (
+          <div className="animate-fade-in mt-4 flex flex-wrap gap-2">
+            {suggestions.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => sendInterviewAnswer(option)}
+                className="rounded-full border border-sky-400/40 bg-sky-400/10 px-4 py-2 text-sm text-sky-900 transition-colors hover:border-sky-300 hover:bg-sky-400/20"
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {sessionLevel !== "level_3" && (
+          <form
+            onSubmit={handleInterviewSubmit}
+            className="mt-4 flex items-center gap-2 rounded-full border border-[#6E5E42]/20 bg-white/45 p-1.5 pl-5 shadow-lg shadow-[#5A4A2E]/10 transition-colors focus-within:border-[#6E5E42]/40"
+          >
+            <input
+              value={interviewInput}
+              onChange={(e) => setInterviewInput(e.target.value)}
+              placeholder={busy || interviewStarting ? "One moment…" : "Your answer…"}
+              className="flex-1 bg-transparent py-2 text-sm text-[#2B2419] placeholder:text-[#2B2419]/45 outline-none"
+              disabled={interviewBusy || interviewStarting || busy}
+            />
             <button
               type="button"
-              onClick={resetInterview}
-              className="shrink-0 text-xs font-medium text-white/40 transition-colors hover:text-white/70"
+              onClick={startOver}
+              className="shrink-0 text-xs font-medium text-[#2B2419]/50 transition-colors hover:text-[#2B2419]/70"
             >
               Start over
             </button>
-          )}
-          <button
-            type="submit"
-            disabled={interviewBusy || !interviewInput.trim()}
-            aria-label="Send"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-md shadow-sky-500/20 transition-transform enabled:hover:scale-105 disabled:opacity-30"
-          >
-            <SendIcon className="h-4 w-4" />
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={interviewBusy || interviewStarting || !interviewInput.trim()}
+              aria-label="Send"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-md shadow-sky-500/20 transition-transform enabled:hover:scale-105 disabled:opacity-30"
+            >
+              <SendIcon className="h-4 w-4" />
+            </button>
+          </form>
+        )}
         </>
         )}
       </div>
@@ -1200,38 +1485,38 @@ export default function Page() {
       {partsPanelOpen && (
         <div
           onClick={() => setPartsPanelOpen(false)}
-          className="animate-fade-in fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+          className="animate-fade-in fixed inset-0 z-40 bg-[#2B2419]/35 backdrop-blur-sm"
         />
       )}
       <aside
-        className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-sm flex-col border-l border-white/10 bg-[#0d234d]/95 shadow-2xl shadow-black/40 backdrop-blur-xl transition-transform duration-300 ease-out ${
+        className={`fixed right-0 top-0 z-50 flex h-full w-full max-w-sm flex-col border-l border-[#6E5E42]/20 bg-[#F4ECDB]/95 shadow-2xl shadow-[#5A4A2E]/20 backdrop-blur-xl transition-transform duration-300 ease-out ${
           partsPanelOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#6E5E42]/20 px-5 py-4">
           <div className="flex items-center gap-2">
-            <CartIcon className="h-4 w-4 text-amber-300" />
-            <h2 className="text-sm font-semibold text-white">Suggested parts</h2>
+            <CartIcon className="h-4 w-4 text-amber-700" />
+            <h2 className="text-sm font-semibold text-[#2B2419]">Suggested parts</h2>
           </div>
           <button
             type="button"
             onClick={() => setPartsPanelOpen(false)}
             aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#2B2419]/55 transition-colors hover:bg-white/65 hover:text-[#2B2419]"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
           {partsPanelItems.map((part, i) => (
-            <div key={i} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-              <p className="text-sm font-medium text-white">{part.name}</p>
-              <p className="mt-1 text-xs leading-relaxed text-white/60">{part.note}</p>
+            <div key={i} className="rounded-xl border border-[#6E5E42]/20 bg-white/40 p-4">
+              <p className="text-sm font-medium text-[#2B2419]">{part.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#2B2419]/65">{part.note}</p>
               <a
                 href={part.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-sky-300 transition-colors hover:text-sky-200"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 transition-colors hover:text-sky-800"
               >
                 View listing
                 <ExternalLinkIcon className="h-3.5 w-3.5" />

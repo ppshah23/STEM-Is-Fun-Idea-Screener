@@ -4,12 +4,16 @@ from pathlib import Path
 from . import io, steps
 
 
-def screen_idea(idea_text: str) -> tuple[dict, Path]:
-    """Assess a raw idea and save the assessment. Shared by the CLI and the web API."""
-    assessment = steps.assess_idea_feasibility(idea_text)
+def screen_idea(idea_text: str, intake: dict | None = None) -> tuple[dict, Path]:
+    """Assess a raw idea and save the assessment. Shared by the CLI and the web API.
+    `intake` is the teacher's questionnaire answers, saved alongside so a
+    reviewer can see what the scores were actually based on."""
+    assessment = steps.assess_idea_feasibility(idea_text, intake)
 
     name = io.timestamped_name(idea_text)
-    path = io.save_idea_assessment(name, {"idea": idea_text, "assessment": assessment})
+    path = io.save_idea_assessment(
+        name, {"idea": idea_text, "intake": intake, "assessment": assessment}
+    )
     return assessment, path
 
 

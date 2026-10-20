@@ -66,6 +66,32 @@ dimension. Don't default to 100 out of politeness or 0 out of caution.
    or does it read as passive (watching, following a fixed recipe with no
    decision points)?
 
+## Intake answers count as stated
+
+When `intake_answers` is present in context, the prompter answered a short
+five-question form before submitting: their idea, the grade band, roughly how
+much total time they have, what materials are on hand, and whether they'd be
+teaching from expertise or learning alongside their students. Those answers are
+**first-hand statements from them**, exactly as authoritative as the idea text:
+
+- A fact supplied there is **stated, not missing**. A given grade band means
+  `grade_level_fit` is scored on whether that band actually fits the idea, not
+  marked down for being unstated. Likewise materials on hand for
+  `materials_feasibility` and total time for `time_scope_fit`.
+- Score `instructor_capability` on the **stated** comfort level. A teacher who
+  says they'd be learning alongside their students has told you something real;
+  weigh it, and say in the notes what support would close the gap. Don't treat
+  honesty about inexperience as a disqualification.
+- The form is deliberately short, so plenty is still genuinely unstated —
+  class size, budget, room and storage among it. Score those exactly as you
+  score any missing information and name them in `open_questions`. Do not
+  invent a favorable assumption, and do not penalize the prompter twice for
+  the same gap.
+- Anything marked **"Skipped or unsure (still open)"** is unstated too, even
+  though it was asked.
+- Where the idea text and the intake answers disagree, trust the intake answers
+  (they're more considered) and note the discrepancy.
+
 ## How to flag issues
 
 Be specific enough that the prompter can act without a follow-up

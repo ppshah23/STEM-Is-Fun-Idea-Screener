@@ -35,7 +35,7 @@ IDEA_FEASIBILITY = {
                 dim: {
                     "type": "object",
                     "properties": {
-                        "score": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "score": {"type": "integer", "description": "0-100"},
                         "notes": {"type": "string"},
                     },
                     "required": ["score", "notes"],
@@ -77,15 +77,15 @@ CURRICULUM_ROADMAP = {
     "type": "object",
     "properties": {
         "title": {"type": "string"},
-        "total_sessions": {"type": "integer", "minimum": 1},
-        "session_length_minutes": {"type": "integer", "minimum": 1},
+        "total_sessions": {"type": "integer", "description": "1 or more"},
+        "session_length_minutes": {"type": "integer", "description": "1 or more, in minutes"},
         "duration_summary": {"type": "string"},
         "days": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
-                    "day": {"type": "integer", "minimum": 1},
+                    "day": {"type": "integer", "description": "1-indexed session number"},
                     "title": {"type": "string"},
                     "summary": {"type": "string"},
                     "key_activities": {"type": "array", "items": {"type": "string"}},
@@ -141,7 +141,7 @@ IDEA_LEVEL_SIGNALS = {
                 dim: {
                     "type": "object",
                     "properties": {
-                        "score": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "score": {"type": "integer", "description": "0-100"},
                         "notes": {"type": "string"},
                     },
                     "required": ["score", "notes"],
@@ -202,7 +202,7 @@ RESTRUCTURED_SLIDE_TYPES = [
 RESTRUCTURED_SLIDE = {
     "type": "object",
     "properties": {
-        "order": {"type": "integer", "minimum": 1},
+        "order": {"type": "integer", "description": "1-indexed slide position"},
         "layout": {"type": "string", "enum": RESTRUCTURED_SLIDE_LAYOUTS},
         "type": {"type": "string", "enum": RESTRUCTURED_SLIDE_TYPES},
         "title": {"type": "string"},
@@ -231,7 +231,7 @@ RESTRUCTURED_SLIDE = {
 RESTRUCTURED_DAY = {
     "type": "object",
     "properties": {
-        "day": {"type": "integer", "minimum": 1},
+        "day": {"type": "integer", "description": "1-indexed session number"},
         "title": {"type": "string"},
         "slides": {"type": "array", "items": RESTRUCTURED_SLIDE},
     },
@@ -282,7 +282,16 @@ CURRICULUM_INTERVIEW_TURN = {
     "properties": {
         "status": {"type": "string", "enum": ["asking", "ready"]},
         "message": {"type": "string"},
+        "suggested_answers": {
+            "type": "array",
+            "description": (
+                "Tappable answer options for this question, so a non-technical "
+                "teacher can pick rather than compose an answer from a blank box. "
+                "Empty when the question genuinely wants their own words."
+            ),
+            "items": {"type": "string"},
+        },
     },
-    "required": ["status", "message"],
+    "required": ["status", "message", "suggested_answers"],
     "additionalProperties": False,
 }
