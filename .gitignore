@@ -26,3 +26,7 @@ output/reviews/*
 output/roadmaps/*
 !output/roadmaps/.gitkeep
 
+output/executions/*
+!output/executions/.gitkeep
+output/architect_intake/*
+!output/architect_intake/.gitkeep

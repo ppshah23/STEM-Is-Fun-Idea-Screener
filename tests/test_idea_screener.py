@@ -331,7 +331,39 @@ def test_no_intake_leaves_the_model_without_an_intake_section():
 # intake.screen_idea -- the audit trail
 # --------------------------------------------------------------------------
 
-SCORED_ASSESSMENT = {"verdict": "feasible_with_changes", "overall_score": 72, "summary": "ok"}
+# Every field steps.assess_idea_feasibility actually returns -- the model's
+# IDEA_FEASIBILITY output plus what pipeline.scoring adds. Completed when
+# screen_idea moved behind pipeline.executor: the output contract is enforced
+# on every run now, so a three-field stub no longer stands in for the real
+# return value.
+SCORED_ASSESSMENT = {
+    "summary": "ok",
+    "verdict": "feasible_with_changes",
+    "overall_score": 72,
+    "safety_override": False,
+    "checks": {
+        dim: {
+            "score": 72,
+            "pass": True,
+            "notes": "stubbed",
+            "weight": None if dim == "safety" else 10,
+        }
+        for dim in (
+            "grade_level_fit",
+            "materials_feasibility",
+            "instructor_capability",
+            "ai_assistance_value",
+            "time_scope_fit",
+            "safety",
+            "pedagogical_alignment",
+        )
+    },
+    "blocking_issues": [],
+    "open_questions": [],
+    "suggested_changes": [],
+    "suggested_parts": [],
+    "mock": True,
+}
 
 
 @contextmanager

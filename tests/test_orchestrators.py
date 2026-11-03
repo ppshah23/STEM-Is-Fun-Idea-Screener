@@ -184,8 +184,12 @@ def test_feasibility_notes_are_forwarded_to_the_roadmap_step():
         stack.enter_context(_patched(steps, "draft_curriculum_roadmap", draft))
         stack.enter_context(_patched(io, "save_roadmap", _Recorder(Path("x.md"))))
         roadmap.draft_roadmap("an idea", feasibility_notes={"verdict": "feasible"})
-    args, _ = draft.calls[0]
-    assert args == ("an idea", {"verdict": "feasible"})
+    # Asserted on what reaches the step, not on how it is bound: draft_roadmap
+    # now goes through pipeline.executor, which calls the step with keywords.
+    args, kwargs = draft.calls[0]
+    bound = {"idea_text": args[0] if args else kwargs.get("idea_text"), **kwargs}
+    assert bound["idea_text"] == "an idea", bound
+    assert bound["feasibility_notes"] == {"verdict": "feasible"}, bound
 
 
 def test_the_roadmap_cli_prints_the_shape_of_what_it_drafted():
@@ -242,14 +246,53 @@ def test_the_product_line_is_restricted_to_the_three_real_lines():
     raise AssertionError("expected an invalid --product-line to be rejected")
 
 
-def test_the_provider_is_restricted_to_fake_or_anthropic():
+def test_an_unsupported_provider_is_rejected():
+    # A typo must fail in argparse rather than reaching v2's factory.
     with _captured():
         try:
-            orchestrator_v2.main(["run-skill", "S1", "--project", "p", "--provider", "openai"])
+            orchestrator_v2.main(["run-skill", "S1", "--project", "p", "--provider", "gemini"])
         except SystemExit as exc:
             assert exc.code != 0
             return
     raise AssertionError("expected an unsupported --provider to be rejected")
+
+
+def test_every_provider_the_cli_offers_is_accepted():
+    for provider in ("fake", "openai"):
+        called = _Recorder(0)
+        with _patched(orchestrator_v2, "cmd_run_skill", called):
+            with _captured():
+                orchestrator_v2.main(
+                    ["run-skill", "S1", "--project", "p", "--provider", provider]
+                )
+        assert called.calls, f"--provider {provider} was not accepted"
+        (args,), _ = called.calls[0]
+        assert args.provider == provider
+
+
+def test_the_cli_never_offers_a_provider_v2_cannot_build():
+    """Guards the defect in ARCHITECTURE_FINDINGS 1.1: this CLI advertised
+    `--provider anthropic` while v2's factory accepted only fake and openai,
+    so every live bridge run died inside get_llm_client. The CLI must not
+    offer a provider the engine will reject."""
+    from curriculum_engine.application.errors import SkillRunError
+    from curriculum_engine.infrastructure.llm import get_llm_client
+
+    offered = {"fake", "openai"}
+    for provider in offered:
+        get_llm_client(provider, "any_project")  # must not raise
+
+    # And the one that is still missing stays rejected, so if someone adds an
+    # Anthropic client to v2 later this test tells them to widen the CLI too.
+    try:
+        get_llm_client("anthropic", "any_project")
+    except SkillRunError:
+        pass
+    else:
+        raise AssertionError(
+            "v2 now builds an anthropic client -- add it to orchestrator_v2's "
+            "--provider choices and to contracts.ARCHITECT_STAGE_INPUT"
+        )
 
 
 def test_run_skill_defaults_to_the_offline_provider():

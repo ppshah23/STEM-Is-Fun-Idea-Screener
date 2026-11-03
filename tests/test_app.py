@@ -67,7 +67,19 @@ ASSESSMENT = {"verdict": "feasible", "overall_score": 88}
 CLASSIFICATION = {"level": "level_1", "level_label": "Guided"}
 REVIEW = {"summary": "solid unit plan"}
 TURN = {"status": "asking", "message": "How many students?", "suggested_answers": ["20"]}
-ROADMAP = {"title": "Self-Watering Planter", "total_sessions": 5}
+# Every field schemas.CURRICULUM_ROADMAP requires. Completed when the
+# endpoints moved behind pipeline.executor: the output contract is enforced on
+# every run now, so a stub that omits required fields no longer stands in for
+# what draft_curriculum_roadmap actually returns.
+ROADMAP = {
+    "title": "Self-Watering Planter",
+    "total_sessions": 5,
+    "session_length_minutes": 45,
+    "duration_summary": "one week of daily 45-minute sessions",
+    "days": [],
+    "open_questions": [],
+    "shopping_list": [],
+}
 
 INTAKE = {"idea_text": "a self-watering plant", "grade_band": "6-8"}
 

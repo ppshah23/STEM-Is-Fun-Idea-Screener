@@ -1,0 +1,51 @@
+{
+  "chain": "classify-screen-roadmap",
+  "version": "1.0.0",
+  "description": "The same two skills rewired, with level classification in front. Demonstrates that order is configuration: curriculum.roadmap now also receives the routing level, which its input contract already permits, and nothing in pipeline/ changed to allow it.",
+
+  "inputs": {
+    "idea_text": { "type": "string", "required": true },
+    "intake": { "type": "object", "required": false }
+  },
+
+  "steps": [
+    {
+      "id": "classify",
+      "skill": "idea.level_classification",
+      "expects_version": "1.x",
+      "inputs": {
+        "idea_text": "$chain.idea_text"
+      }
+    },
+    {
+      "id": "screen",
+      "skill": "idea.feasibility",
+      "expects_version": "1.x",
+      "inputs": {
+        "idea_text": "$chain.idea_text",
+        "intake": "$chain.intake"
+      },
+      "when": [
+        {
+          "ref": "$steps.classify.output.level",
+          "not_in": ["level_3"],
+          "comment": "Level 3 is the review path -- the prompter already has a finished curriculum, so feasibility scoring does not apply. Routes to curriculum.review instead."
+        }
+      ]
+    },
+    {
+      "id": "roadmap",
+      "skill": "curriculum.roadmap",
+      "expects_version": "1.x",
+      "inputs": {
+        "idea_text": "$chain.idea_text",
+        "feasibility_notes": "$steps.screen.output",
+        "level": "$steps.classify.output.level",
+        "intake": "$chain.intake"
+      },
+      "when": [
+        { "ref": "$steps.screen.output.verdict", "not_in": ["not_feasible"] }
+      ]
+    }
+  ]
+}

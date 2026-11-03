@@ -185,12 +185,62 @@ def backfill_drafts(cur) -> int:
     return _backfill_draft_dir(cur, "drafts", "draft") + _backfill_draft_dir(cur, "approved", "approved")
 
 
+def backfill_executions(cur) -> int:
+    """Mirror output/executions/<execution_id>.json.
+
+    Walks the per-execution files rather than index.jsonl: the files are
+    authoritative (runlog.save writes them first), and a partially-written
+    final index line must not cost us a row.
+    """
+    count = 0
+    for path in sorted((OUTPUT_DIR / "executions").glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        skill = data.get("skill", {})
+        timing = data.get("timing", {})
+        error = data.get("error") or {}
+        inputs = data.get("inputs", {})
+        outputs = data.get("outputs", {})
+        chain = data.get("chain") or {}
+        environment = data.get("environment", {})
+
+        _upsert(cur, "executions", {
+            "id": data["execution_id"],
+            "skill_id": skill.get("id"),
+            "skill_version": skill.get("version"),
+            "skill_fingerprint": skill.get("fingerprint"),
+            "toolchain": skill.get("toolchain"),
+            "status": data.get("status"),
+            "started_at": timing.get("started_at"),
+            "ended_at": timing.get("ended_at"),
+            "duration_ms": timing.get("duration_ms", 0),
+            "error_code": error.get("code"),
+            "error_type": error.get("type"),
+            "error_message": error.get("message"),
+            "error_details": error.get("details", []),
+            "input_ref": inputs.get("ref"),
+            "output_ref": outputs.get("ref"),
+            "input_digest": inputs.get("digest"),
+            "artifacts": outputs.get("artifacts", []),
+            "chain_id": chain.get("chain_id"),
+            "chain_name": chain.get("chain_name"),
+            "chain_version": chain.get("chain_version"),
+            "step_id": chain.get("step_id"),
+            "step_index": chain.get("step_index"),
+            "mock_mode": environment.get("mock_mode", False),
+            "provider": environment.get("provider"),
+            "note": data.get("note"),
+        })
+        count += 1
+    return count
+
+
 BACKFILLERS = {
     "ideas": backfill_ideas,
     "levels": backfill_levels,
     "reviews": backfill_reviews,
     "roadmaps": backfill_roadmaps,
     "drafts": backfill_drafts,
+    "executions": backfill_executions,
 }
 
 

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from pipeline import io, questionnaire, steps
+from pipeline import executor, io, library, questionnaire, runlog, steps
 from pipeline.intake import classify_level, review_curriculum, screen_idea
 
 app = FastAPI()
@@ -48,6 +48,28 @@ def questionnaire_endpoint() -> dict:
     return questionnaire.bank()
 
 
+@app.get("/api/projects")
+def projects_endpoint() -> dict:
+    """Everything saved: Architect projects with stages, and screened ideas.
+
+    pipeline.flow_map is imported here rather than at module scope on purpose:
+    it reaches into the curriculum_developer_tool_v2 checkout, and a missing
+    sibling repo should cost the Architect half of this list rather than the
+    whole endpoint. The catch is broad for the same reason -- anything that
+    goes wrong over there is reported as a note beside a list that still works.
+    """
+    projects: list[dict] = []
+    engine_error: str | None = None
+    try:
+        from pipeline import flow_map
+
+        projects = flow_map.project_summaries()
+    except Exception as exc:  # noqa: BLE001 -- optional half of the response
+        engine_error = f"{type(exc).__name__}: {exc}"
+
+    return {"projects": projects, "ideas": library.entries(), "engine_error": engine_error}
+
+
 @app.post("/api/screen-idea")
 def screen_idea_endpoint(req: IdeaRequest) -> dict:
     assessment, _ = screen_idea(req.idea, req.intake)
@@ -72,16 +94,30 @@ def review_curriculum_endpoint(req: ReviewRequest) -> dict:
 @app.post("/api/interview-turn")
 def interview_turn_endpoint(req: InterviewRequest) -> dict:
     transcript = [turn.model_dump() for turn in req.transcript]
-    return steps.interview_turn(req.idea, transcript, req.level, req.intake)
+    return executor.execute_or_raise(
+        "curriculum.interview_turn",
+        {
+            "idea_text": req.idea,
+            "transcript": transcript,
+            "level": req.level,
+            "intake": req.intake,
+        },
+    )
 
 
 @app.post("/api/generate-roadmap")
 def generate_roadmap_endpoint(req: InterviewRequest) -> dict:
     transcript = [turn.model_dump() for turn in req.transcript]
     enriched_idea = steps.enrich_idea_with_interview(req.idea, transcript)
-    roadmap = steps.draft_curriculum_roadmap(enriched_idea, level=req.level, intake=req.intake)
 
     # Saved under the original idea, not the interview-enriched text.
-    io.save_roadmap(io.timestamped_name(req.idea), req.idea, roadmap)
+    name = io.timestamped_name(req.idea)
 
-    return roadmap
+    def save(roadmap: dict) -> list[str]:
+        return [runlog.relative_ref(io.save_roadmap(name, req.idea, roadmap))]
+
+    return executor.execute_or_raise(
+        "curriculum.roadmap",
+        {"idea_text": enriched_idea, "level": req.level, "intake": req.intake},
+        artifact_hook=save,
+    )

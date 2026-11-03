@@ -211,9 +211,110 @@ def test_scalars_are_left_alone():
 # --------------------------------------------------------------------------
 
 def test_every_output_folder_that_mirrors_has_a_backfiller():
-    assert set(backfill.BACKFILLERS) == {"ideas", "levels", "reviews", "roadmaps", "drafts"}
+    assert set(backfill.BACKFILLERS) == {
+        "ideas",
+        "levels",
+        "reviews",
+        "roadmaps",
+        "drafts",
+        "executions",
+    }
     for name, func in backfill.BACKFILLERS.items():
         assert callable(func), name
+
+
+EXECUTION = {
+    "execution_id": "a1b2c3d4e5f6",
+    "skill": {
+        "id": "idea.feasibility",
+        "version": "1.0.0",
+        "fingerprint": "deadbeef0000",
+        "toolchain": "idea_screener",
+    },
+    "status": "succeeded",
+    "timing": {
+        "started_at": "2026-01-01T00:00:00+00:00",
+        "ended_at": "2026-01-01T00:00:02+00:00",
+        "duration_ms": 2000,
+    },
+    "error": None,
+    "inputs": {"ref": "output/executions/a1b2c3d4e5f6/input.json",
+               "digest": {"keys": ["idea_text"], "size": 1}},
+    "outputs": {"ref": "output/executions/a1b2c3d4e5f6/output.json",
+                "artifacts": ["output/ideas/20260101T000000Z_a-plant.json"]},
+    "chain": {
+        "chain_id": "c0ffee",
+        "chain_name": "screen-then-roadmap",
+        "chain_version": "1.0.0",
+        "step_id": "screen",
+        "step_index": 0,
+    },
+    "environment": {"mock_mode": True, "provider": None},
+}
+
+
+def test_executions_are_mirrored_keyed_on_the_execution_id():
+    # Keyed on the execution id, not a timestamped stem: a retry is its own
+    # attempt and must be its own row rather than overwriting the first.
+    cur = _FakeCursor()
+    with _output_tree(**{"executions/a1b2c3d4e5f6": EXECUTION}):
+        count = backfill.backfill_executions(cur)
+    assert count == 1
+    sql, params = cur.one
+    assert "INSERT INTO executions" in sql
+    assert params[0] == "a1b2c3d4e5f6"
+    assert "idea.feasibility" in params
+    assert "succeeded" in params
+
+
+def test_a_mirrored_execution_carries_its_chain_position():
+    cur = _FakeCursor()
+    with _output_tree(**{"executions/a1b2c3d4e5f6": EXECUTION}):
+        backfill.backfill_executions(cur)
+    _, params = cur.one
+    assert "c0ffee" in params
+    assert "screen" in params
+    assert 0 in params
+
+
+def test_a_failed_execution_mirrors_its_error_code():
+    failed = {
+        **EXECUTION,
+        "execution_id": "f00f00",
+        "status": "failed",
+        "error": {
+            "code": "output_contract_violation",
+            "type": "OutputContractViolation",
+            "message": "did not match",
+            "details": ["summary: required"],
+        },
+    }
+    cur = _FakeCursor()
+    with _output_tree(**{"executions/f00f00": failed}):
+        backfill.backfill_executions(cur)
+    _, params = cur.one
+    assert "output_contract_violation" in params
+    assert "failed" in params
+
+
+def test_an_execution_without_a_chain_still_mirrors():
+    loose = {**EXECUTION, "execution_id": "loose1", "chain": None}
+    cur = _FakeCursor()
+    with _output_tree(**{"executions/loose1": loose}):
+        count = backfill.backfill_executions(cur)
+    assert count == 1
+
+
+def test_mirroring_executions_never_carries_a_payload():
+    """The record holds references; the payload stays in output/."""
+    cur = _FakeCursor()
+    with _output_tree(**{"executions/a1b2c3d4e5f6": EXECUTION}):
+        backfill.backfill_executions(cur)
+    _, params = cur.one
+    rendered = " ".join(str(p) for p in params)
+    assert "output/executions/a1b2c3d4e5f6/input.json" in rendered
+    # The digest records shape, not content.
+    assert "idea_text" in rendered
 
 
 def test_ideas_are_mirrored_keyed_on_the_filename_stem():

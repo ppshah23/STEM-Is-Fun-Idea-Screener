@@ -34,21 +34,36 @@ AI Command Center/
 │   └── personas/           # student/instructor persona JSON
 │       └── middle-school-beginner.json
 ├── output/
+│   ├── executions/         # execution records from pipeline.executor (generated, gitignored)
 │   ├── ideas/              # feasibility verdicts from pipeline.intake (generated, gitignored)
 │   ├── levels/             # level classifications from pipeline.level_matrix (generated, gitignored)
 │   ├── reviews/            # curriculum reviews (generated, gitignored)
 │   ├── roadmaps/           # day-by-day roadmap previews from pipeline.roadmap (generated, gitignored)
 │   ├── drafts/             # orchestrator run output, pending review
 │   └── approved/           # drafts a human has approved
+├── config/
+│   └── chains/             # configurable handoffs -- rewire skills without code
+├── docs/
+│   ├── SKILL_INVENTORY.md  # generated from pipeline/registry.py
+│   └── ARCHITECTURE_FINDINGS.md  # incompatible contracts, prereqs, open questions
 ├── pipeline/
 │   ├── agent.py            # the one function that calls Claude (run_skill)
+│   ├── contracts.py        # input/output contracts per skill (JSON Schema)
+│   ├── errors.py           # failure taxonomy; one stable code per failure
+│   ├── executor.py         # run a skill under contract, always log it
+│   ├── handlers.py         # uniform handler per registered skill
+│   ├── handoff.py          # load, check and run a chain config
 │   ├── intake.py           # feasibility gate
 │   ├── io.py                # deterministic load/save/export
 │   ├── level_matrix.py     # grade/skill level classification
 │   ├── orchestrator.py     # the fixed pipeline: analyze -> ... -> save draft
+│   ├── redaction.py        # mask secrets/PII before anything is logged
+│   ├── registry.py         # the skill inventory, as code
 │   ├── roadmap.py          # day-by-day roadmap preview
+│   ├── runlog.py           # execution records
 │   ├── schemas.py          # Pydantic schemas for pipeline step output
 │   ├── scoring.py
+│   ├── skillctl.py         # CLI for the registry, executor and chains
 │   ├── skills.py
 │   └── steps.py            # one function per agentic step
 ├── skills/                 # expert playbooks (Markdown) loaded as system-prompt context
@@ -131,6 +146,129 @@ python -m pipeline.orchestrator <course_id> <persona_id>
 `orchestrator` will fail until you've added a course JSON and a persona JSON
 for it to load.
 
+## Skill layer: registry, contracts, run log, handoffs
+
+The skills above are registered, contract-checked, versioned and logged, and
+can be wired into each other by configuration. Everything here works offline —
+set `MOCK_MODE=1` and no API key is needed.
+
+```bash
+# What exists, and whether it can be relied on
+python -m pipeline.skillctl inventory
+python -m pipeline.skillctl show idea.feasibility --contracts
+
+# Run one skill on its own
+python -m pipeline.skillctl run idea.feasibility --set idea_text="a self-watering planter"
+
+# Configured handoffs
+python -m pipeline.skillctl chains
+python -m pipeline.skillctl validate-chain screen-then-roadmap
+python -m pipeline.skillctl run-chain screen-then-roadmap --set idea_text="a self-watering planter"
+
+# What ran, how long it took, what broke
+python -m pipeline.skillctl executions --limit 10 --verbose
+
+# Each step's output for the most recent chain run (--refs for paths only)
+python -m pipeline.skillctl outputs
+```
+
+One command that does all of the above and prints every output:
+
+```bash
+python -m pipeline.demo                 # Idea Screener, offline, no API key
+python -m pipeline.demo --refs          # output paths instead of payloads
+python -m pipeline.demo --architect     # also walk S1 -> S2 -> S3, pausing at each gate
+```
+
+`--architect` writes project and run state into the `curriculum_developer_tool_v2`
+checkout (both `content/projects/` and `runs/` are gitignored there) and never
+approves a stage for you: it prints the stage output and waits. With a
+non-interactive stdin it stops at the gate rather than advancing.
+
+**Inventory.** Every Idea Screener and Curriculum Architect skill is registered
+in `pipeline/registry.py` and marked **Ready**, **Needs clarification**, or
+**Future** — 9 / 9 / 11 at the time of writing. The Future column includes the
+seven deferred stages from v2's own
+`docs/architecture/SKILL_REGISTRY_V0.md` (T-BOM, T-INV, T-CODE, T-SCH, T-CAD,
+S-EVAL, S-REV), which no code in either repo discovers. The inventory is code, not a
+document, so it cannot drift from what runs;
+[docs/SKILL_INVENTORY.md](docs/SKILL_INVENTORY.md) is generated from it with
+`skillctl inventory --markdown --out docs/SKILL_INVENTORY.md`.
+
+Only Ready skills execute. A skill marked Needs clarification has no
+enforceable output contract — almost always because its step calls
+`run_skill` without an `output_schema` — so the executor refuses it rather
+than running it unvalidated.
+
+**Contracts.** `pipeline/contracts.py` declares an input *and* output contract
+per ready skill, as JSON Schema. These are the *skill* boundary, not the model
+boundary: `schemas.py` describes what Claude is constrained to return, while a
+skill's output is that plus whatever `scoring.py` / `level_matrix.py` add.
+Inputs are validated before the model call, output after.
+
+**Versions.** Each ready skill carries a semver; the Architect stages read
+theirs live from the v2 checkout's `skill.yaml`. Because a skill's behaviour is
+its playbook *plus* its contracts, each also computes a **fingerprint** over
+the playbook text and both schemas — so editing `skills/idea-feasibility.md`
+without bumping a version is still visible in the log.
+
+**Failure behaviour.** `pipeline/errors.py` gives every failure one class and
+one stable `code`: `input_contract_violation`, `output_contract_violation`,
+`skill_not_ready`, `skill_unavailable`, `prerequisite_missing`,
+`skill_execution_error`. Codes are a contract; messages are for humans.
+
+**Run log.** Every attempt — success, failure, or skip — writes a record to
+`output/executions/<execution_id>.json` and appends to `index.jsonl`, carrying
+the execution id, skill id/version/fingerprint, status, start/end/duration,
+the error code and detail, and *references* to the input, the output, and any
+deliverable the run produced. Payloads are not inlined; the saved debugging
+copies are redacted (`pipeline/redaction.py` masks API keys, emails and phone
+numbers), while the deliverables under `output/ideas/`, `output/roadmaps/` and
+friends are written exactly as before.
+
+The existing entry points (`pipeline.intake`, `pipeline.roadmap`, `app.py`)
+now run through the executor, so real use is logged. Their signatures and
+their output files are unchanged.
+
+**Handoffs.** `config/chains/*.json` wire skills together without fixing an
+order in code. A step says where each input comes from — `$chain.<key>`,
+`$steps.<id>.output`, `$steps.<id>.output.a.b`, or a literal:
+
+```json
+{ "id": "roadmap", "skill": "curriculum.roadmap",
+  "inputs": { "idea_text": "$chain.idea_text",
+              "feasibility_notes": "$steps.screen.output" },
+  "when": [{ "ref": "$steps.screen.output.verdict", "not_in": ["not_feasible"] }] }
+```
+
+Two chains ship, both Idea Screener only, so they run offline and need no
+v2 checkout:
+
+| Chain | Steps | Shows |
+|---|---|---|
+| `screen-then-roadmap` | `idea.feasibility` → `curriculum.roadmap` | the two-skill handoff |
+| `classify-screen-roadmap` | `idea.level_classification` → `idea.feasibility` → `curriculum.roadmap` | the same skills rewired, no code change |
+
+`validate-chain` resolves every reference against both skills' contracts
+*before* anything runs and reports all problems at once — an input the consumer
+doesn't accept, a field the producer doesn't promise, a reference to a later
+step, a required input nobody wires, a version mismatch, or a skill that isn't
+Ready. That is what "rewireable where contracts permit" means in practice: a
+permitted rewire loads, an impermissible one fails for free.
+
+Human approval gates are never automated — there is no approval skill and no
+`approve` verb in the handoff vocabulary. No shipped chain wires a hard-gated
+skill either, and a test fails if one ever does, so driving the Architect's
+gated stages stays a deliberate decision (findings §3.3). The `architect.*`
+skills remain registered and runnable on their own; they are just not chained.
+
+**Known gaps.** Incompatible contracts, missing prerequisites and open
+architecture questions are recorded in
+[docs/ARCHITECTURE_FINDINGS.md](docs/ARCHITECTURE_FINDINGS.md) — including the
+six Idea Screener skills still blocked on an output schema, the two places
+instructor pedagogy is modelled twice, and which toolchain should own lesson
+sequencing.
+
 ## Next steps
 
 1. Write real content into each file under `skills/`.
@@ -185,25 +323,33 @@ python -m pipeline.orchestrator_v2 list-runs --project my_fan
 once S2 is approved -- `lesson1`, `lesson2`, etc.)
 
 **Running live**, once an idea has cleared `pipeline.intake` and/or
-`pipeline.roadmap`: swap `--provider anthropic` onto each `run-skill` call
-(no `seed-fixture` step needed), and optionally seed the project straight
-from a saved roadmap instead of `--title`:
+`pipeline.roadmap`: swap `--provider openai` onto each `run-skill` call (no
+`seed-fixture` step needed), and optionally seed the project straight from a
+saved roadmap instead of `--title`:
 
 ```
-python -m pipeline.orchestrator_v2 create-project my_fan \
-  --from-roadmap 20260101T000000Z_smart-fan \
-  --product-line explorer --domains arduino,electronics
+python -m pipeline.orchestrator_v2 create-project my_fan   --from-roadmap 20260101T000000Z_smart-fan   --product-line explorer --domains arduino,electronics
 
-python -m pipeline.orchestrator_v2 run-skill S1 --project my_fan --provider anthropic
+python -m pipeline.orchestrator_v2 run-skill S1 --project my_fan --provider openai
 python -m pipeline.orchestrator_v2 approve-run --project my_fan <S1_run_id>
-python -m pipeline.orchestrator_v2 run-skill S2 --project my_fan --provider anthropic
+python -m pipeline.orchestrator_v2 run-skill S2 --project my_fan --provider openai
 python -m pipeline.orchestrator_v2 approve-run --project my_fan <S2_run_id>
-python -m pipeline.orchestrator_v2 run-skill S3 --project my_fan --lesson <lesson_id> --provider anthropic
+python -m pipeline.orchestrator_v2 run-skill S3 --project my_fan --lesson <lesson_id> --provider openai
 python -m pipeline.orchestrator_v2 approve-run --project my_fan <S3_run_id>
 ```
 
-Live generation needs `ANTHROPIC_API_KEY` set in the **v2 checkout's** own
-`.env` (v2's engine loads its own `.env`, independent of this project's).
+> **There is no live Claude path into the Architect.** v2's `get_llm_client`
+> builds `fake` and `openai` only — it has no Anthropic client — so
+> `--provider openai` needs `OPENAI_API_KEY` and v2's `openai` extra, which is
+> **not** installed in this project's virtualenv. This CLI used to offer
+> `--provider anthropic`; it no longer does, because every such run failed
+> inside v2 with `Unknown LLM provider: anthropic`. The fix belongs in v2 and
+> is specified in
+> [docs/ARCHITECTURE_FINDINGS.md](docs/ARCHITECTURE_FINDINGS.md) §1.1.
+>
+> Until then, cross into the Architect with `--provider fake`, which replays
+> fixtures and needs no key at all. Note the asymmetry: this project's own
+> skills run on Claude (`pipeline/agent.py`), the Architect's do not.
 
 Projects and runs created this way live inside the v2 checkout's own
 `content/projects/` and `runs/` folders (both gitignored there), so running

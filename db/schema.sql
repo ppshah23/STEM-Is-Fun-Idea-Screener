@@ -91,3 +91,47 @@ CREATE INDEX IF NOT EXISTS idx_ideas_created_at ON ideas (created_at);
 CREATE INDEX IF NOT EXISTS idx_levels_level ON levels (level);
 CREATE INDEX IF NOT EXISTS idx_roadmaps_created_at ON roadmaps (created_at);
 CREATE INDEX IF NOT EXISTS idx_drafts_status ON drafts (status);
+
+-- Execution records from pipeline.executor, one row per attempted skill run
+-- (output/executions/<execution_id>.json; see pipeline/runlog.py). Keyed on
+-- the execution id, which is already unique per attempt, so a retry is its own
+-- row rather than an overwrite.
+--
+-- Payloads are deliberately absent: the record holds references, and the
+-- referenced files under output/ remain the source of truth. What is here is
+-- what you would group, filter or chart on.
+CREATE TABLE IF NOT EXISTS executions (
+    id TEXT PRIMARY KEY,                        -- execution_id (uuid4 hex)
+    skill_id TEXT NOT NULL,
+    skill_version TEXT NOT NULL,
+    skill_fingerprint TEXT NOT NULL,            -- playbook + contracts hash
+    toolchain TEXT NOT NULL CHECK (
+        toolchain IN ('idea_screener', 'curriculum_architect')
+    ),
+    status TEXT NOT NULL CHECK (status IN ('succeeded', 'failed', 'skipped')),
+    started_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    error_code TEXT,                            -- pipeline.errors code, null on success
+    error_type TEXT,
+    error_message TEXT,                         -- redacted before it was written
+    error_details JSONB NOT NULL DEFAULT '[]',
+    input_ref TEXT,                             -- path, not payload
+    output_ref TEXT,
+    input_digest JSONB,                         -- small, redacted
+    artifacts JSONB NOT NULL DEFAULT '[]',      -- deliverables this run produced
+    chain_id TEXT,                              -- groups the steps of one chain run
+    chain_name TEXT,
+    chain_version TEXT,
+    step_id TEXT,
+    step_index INTEGER,
+    mock_mode BOOLEAN NOT NULL DEFAULT FALSE,
+    provider TEXT,
+    note TEXT,                                  -- why a step was skipped
+    backfilled_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_executions_skill ON executions (skill_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_executions_status ON executions (status);
+CREATE INDEX IF NOT EXISTS idx_executions_error_code ON executions (error_code);
+CREATE INDEX IF NOT EXISTS idx_executions_chain ON executions (chain_id, step_index);

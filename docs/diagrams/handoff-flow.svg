@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 636" width="760" height="636" role="img" aria-label="A handoff is fully checked before any skill runs" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="760" height="636" fill="#ffffff"/>
+<defs><marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9ca3af"/></marker></defs>
+
+<text x="24" y="28" font-size="15" font-weight="600" fill="#1f2328">A handoff is fully checked before any skill runs</text>
+<text x="24" y="48" font-size="11.5" fill="#6b7280">One chain config, executed by pipeline/handoff.py</text>
+
+<rect x="24" y="84" width="324" height="316" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="40" y="110" font-size="13" font-weight="600" fill="#1f2328">1 · Checked before anything executes</text>
+
+<rect x="40" y="124" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="56" y="148" font-size="13" font-weight="600" fill="#1f2328">Resolve each step's skill</text>
+<text x="56" y="168" font-size="11.5" fill="#1f2328">A name like idea.feasibility becomes</text>
+<text x="56" y="184" font-size="11.5" fill="#1f2328">one registered, versioned skill</text>
+
+<rect x="40" y="216" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="56" y="240" font-size="13" font-weight="600" fill="#1f2328">Check the declared version</text>
+<text x="56" y="260" font-size="11.5" fill="#1f2328">The step asks for 1.x. A drifted</text>
+<text x="56" y="276" font-size="11.5" fill="#1f2328">version fails here, not mid-run</text>
+
+<rect x="40" y="308" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="56" y="332" font-size="13" font-weight="600" fill="#1f2328">Check every wire</text>
+<text x="56" y="352" font-size="11.5" fill="#1f2328">A reference to another step's output</text>
+<text x="56" y="368" font-size="11.5" fill="#1f2328">must name a field it really promises</text>
+
+<path d="M186 200V216" fill="none" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#flow-arrow)"/>
+<path d="M186 292V308" fill="none" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#flow-arrow)"/>
+
+<rect x="412" y="84" width="324" height="408" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="428" y="110" font-size="13" font-weight="600" fill="#1f2328">2 · Then, for each step in order</text>
+
+<rect x="428" y="124" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="444" y="148" font-size="13" font-weight="600" fill="#1f2328">Validate the input</text>
+<text x="444" y="168" font-size="11.5" fill="#1f2328">Input sets are closed, so an</text>
+<text x="444" y="184" font-size="11.5" fill="#1f2328">unknown key is rejected</text>
+
+<rect x="428" y="216" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="444" y="240" font-size="13" font-weight="600" fill="#1f2328">Run the skill</text>
+<text x="444" y="260" font-size="11.5" fill="#1f2328">The existing step function,</text>
+<text x="444" y="276" font-size="11.5" fill="#1f2328">unchanged by this work</text>
+
+<rect x="428" y="308" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="444" y="332" font-size="13" font-weight="600" fill="#1f2328">Validate the output</text>
+<text x="444" y="352" font-size="11.5" fill="#1f2328">Against the contract the skill</text>
+<text x="444" y="368" font-size="11.5" fill="#1f2328">declares it will return</text>
+
+<rect x="428" y="400" width="292" height="76" rx="8" fill="none" stroke="#9ca3af" stroke-width="1.25"/>
+<text x="444" y="424" font-size="13" font-weight="600" fill="#1f2328">Write the run record</text>
+<text x="444" y="444" font-size="11.5" fill="#1f2328">Id, version, status, timing, error,</text>
+<text x="444" y="460" font-size="11.5" fill="#1f2328">input and output refs. Redacted.</text>
+
+<path d="M574 200V216" fill="none" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#flow-arrow)"/>
+<path d="M574 292V308" fill="none" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#flow-arrow)"/>
+<path d="M574 384V400" fill="none" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#flow-arrow)"/>
+
+<path d="M348 254H412" fill="none" stroke="#9ca3af" stroke-width="1.25" marker-end="url(#flow-arrow)"/>
+<text x="380" y="246" font-size="11.5" fill="#6b7280" text-anchor="middle">all pass</text>
+
+<rect x="24" y="516" width="712" height="96" rx="8" fill="#2563eb" fill-opacity="0.12" stroke="#2563eb" stroke-width="2"/>
+<text x="40" y="544" font-size="13" font-weight="600" fill="#1f2328">Rewiring is a config edit, not a code change</text>
+<text x="40" y="566" font-size="11.5" fill="#1f2328">screen-then-roadmap: idea.feasibility to curriculum.roadmap</text>
+<text x="40" y="584" font-size="11.5" fill="#1f2328">classify-screen-roadmap: idea.level_classification to idea.feasibility to curriculum.roadmap</text>
+<text x="40" y="602" font-size="11.5" fill="#6b7280">Both ran on 28 October. Nothing in pipeline/ differed between them.</text>
+</svg>

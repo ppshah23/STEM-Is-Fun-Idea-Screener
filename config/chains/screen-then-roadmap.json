@@ -1,0 +1,47 @@
+{
+  "chain": "screen-then-roadmap",
+  "version": "1.0.0",
+  "description": "Screen a raw idea for feasibility, then draft a day-by-day roadmap informed by the screen. The two-skill handoff: idea.feasibility's whole result becomes curriculum.roadmap's feasibility_notes.",
+
+  "inputs": {
+    "idea_text": {
+      "type": "string",
+      "required": true,
+      "description": "The teacher's idea, free-form."
+    },
+    "intake": {
+      "type": "object",
+      "required": false,
+      "description": "Questionnaire answers (pipeline/questionnaire.py), if a form was filled in."
+    }
+  },
+
+  "steps": [
+    {
+      "id": "screen",
+      "skill": "idea.feasibility",
+      "expects_version": "1.x",
+      "inputs": {
+        "idea_text": "$chain.idea_text",
+        "intake": "$chain.intake"
+      }
+    },
+    {
+      "id": "roadmap",
+      "skill": "curriculum.roadmap",
+      "expects_version": "1.x",
+      "inputs": {
+        "idea_text": "$chain.idea_text",
+        "feasibility_notes": "$steps.screen.output",
+        "intake": "$chain.intake"
+      },
+      "when": [
+        {
+          "ref": "$steps.screen.output.verdict",
+          "not_in": ["not_feasible"],
+          "comment": "No point costing a roadmap call on an idea the screen rejected outright. A safety failure lands here via scoring.py's hard override."
+        }
+      ]
+    }
+  ]
+}

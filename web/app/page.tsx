@@ -1,7 +1,33 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+// The project browser is addressable: #projects lists them, #projects/<id>
+// opens one. Reading the hash as an external store keeps the URL the single
+// source of truth, so nothing has to be copied into state and kept in step.
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function useHash(): string {
+  return useSyncExternalStore(
+    subscribeToHash,
+    () => window.location.hash,
+    () => "",
+  );
+}
+
+function setHash(value: string) {
+  if (value) {
+    window.location.hash = value;
+  } else {
+    // Clearing with `hash = ""` leaves a bare "#" in the bar and fires nothing.
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+}
 
 type CheckDimension =
   | "grade_level_fit"
@@ -903,9 +929,778 @@ function QuestionnaireStage({
   );
 }
 
+// The five Curriculum Architect stages, in the fixed order the engine runs
+// them. Gates and labels mirror curriculum_developer_tool_v2's skill.yaml
+// files; Sp is left out because it is instructor-scope, not per project.
+const ARCHITECT_STAGES: { id: string; label: string; gate: string; note: string }[] = [
+  { id: "S0", label: "intake", gate: "soft", note: "seeded on create" },
+  { id: "S1", label: "domain plan", gate: "hard", note: "not started" },
+  { id: "S2", label: "lesson architecture", gate: "hard", note: "not started" },
+  { id: "S3", label: "lesson content", gate: "hard", note: "once per lesson" },
+  { id: "S4", label: "slide outline", gate: "soft", note: "once per lesson" },
+];
+
+// Stages the fuller pipeline runs after the slide outline. Shown greyed
+// because none has an implementation here: export.pptx still raises
+// NotImplementedError. See docs/ARCHITECTURE_FINDINGS.md §3.11.
+const NOT_BUILT: [string, string][] = [
+  ["Slide text", "written from the outline"],
+  ["Deck build", "layout, assets, standards"],
+  ["PowerPoint", "export.pptx is a stub"],
+];
+
+const INK = "#2B2419";
+const QUIET = "#6E5E42";
+const GOOD = "#059669";
+const NEXT = "#0284C7";
+
+// Where this idea sits once the roadmap exists: the Idea Screener half is
+// finished, the Architect half has not begun, because a roadmap is not yet a
+// project. Mirrors docs/diagrams/handoff-flow.svg in the app's own palette.
+type ArchitectStage = {
+  id: string;
+  label: string;
+  state: "done" | "partial" | "todo";
+  headline: string;
+  gate: string;
+  version: string;
+  active: boolean;
+};
+
+type ProjectStatus = {
+  id: string;
+  note: string;
+  runs: number;
+  next_stage: string;
+  next_lesson: string;
+  next_gate: string;
+  stages: ArchitectStage[];
+};
+
+// A freshly screened idea has no project yet, so nothing on the Architect
+// track has run and S1 is what a project would reach first.
+const FRESH_TRACK: ArchitectStage[] = ARCHITECT_STAGES.map((s) => ({
+  id: s.id,
+  label: s.label,
+  gate: s.gate,
+  version: "0.1.0",
+  state: "todo" as const,
+  headline: s.note,
+  active: s.id === "S1",
+}));
+
+function HandoffStage({
+  screener,
+  track,
+  nextStage,
+  nextLesson,
+  heading,
+  intro,
+  callout,
+  onBack,
+  backLabel,
+  onStartOver,
+  startOverLabel,
+}: {
+  screener: {
+    level: Level | null;
+    verdict: Assessment["verdict"] | null;
+    intake: boolean;
+  } | null;
+  track: ArchitectStage[];
+  nextStage: string;
+  nextLesson: string;
+  heading: string;
+  intro: string;
+  callout: React.ReactNode;
+  onBack: () => void;
+  backLabel: string;
+  onStartOver: () => void;
+  startOverLabel: string;
+}) {
+  const cardX = [16, 265, 514];
+  const colX = [16, 165, 314, 463, 612];
+  const cardW = 229;
+  const colW = 129;
+  // The two "done" bands only describe an idea that came through the screener.
+  // A project created straight in the engine has no questionnaire or screening
+  // record, so the drawing starts at the Architect track and shifts up.
+  const aY = screener ? 280 : 8;
+  const nY = aY + 198;
+  const height = aY + 320;
+  const level = screener?.level ?? null;
+  const verdict = screener?.verdict ?? null;
+  const tick = (x: number, y: number) => (
+    <path
+      d={`M${x} ${y}l3.5 3.5l6 -7`}
+      fill="none"
+      stroke={GOOD}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+  const doneCards: [string, string, string][] = [
+    screener?.intake
+      ? ["Five questions", "idea, grade band, time,", "materials, your experience"]
+      : ["Questions skipped", "screened on the idea text", "alone, with no form answers"],
+    ["The conversation", "one question at a time,", "until you called it"],
+    ["You said ready", "your call to make —", "the AI does not end it"],
+  ];
+  const skillCards: [string, string, string, string][] = [
+    [
+      "Which path is this?",
+      "idea.level_classification",
+      level ? `Level ${level.slice(-1)} · ${LEVEL_LABEL[level]}` : "classified",
+      "scored across five signals",
+    ],
+    [
+      "Can it actually work?",
+      "idea.feasibility",
+      verdict ? VERDICT_LABEL[verdict] : "screened",
+      "time, materials, safety, you",
+    ],
+    ["Draft the days", "curriculum.roadmap", "the plan you just read", "with a real shopping list"],
+  ];
+
+  return (
+    <div className="animate-fade-in flex-1 space-y-4 py-2">
+      <div className="rounded-2xl border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
+        <h2 className="text-lg font-semibold text-[#2B2419]">{heading}</h2>
+        <p className="mt-1 text-sm text-[#2B2419]/65">{intro}</p>
+
+        <svg
+          viewBox={`0 0 760 ${height}`}
+          role="img"
+          aria-label={
+            nextStage
+              ? `Next up: ${nextStage}${nextLesson ? ` for ${nextLesson}` : ""}`
+              : "Every Architect stage is approved"
+          }
+          className="mt-4 w-full"
+          fontFamily="inherit"
+        >
+          <defs>
+            <marker
+              id="handoff-arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M0 0L10 5L0 10z" fill={QUIET} fillOpacity="0.55" />
+            </marker>
+          </defs>
+
+          <g stroke={QUIET} strokeOpacity="0.55" strokeWidth="1.25" fill="none">
+            {screener && (
+              <>
+                <path d="M380 120V134" markerEnd="url(#handoff-arrow)" />
+                <path d="M380 264V278" markerEnd="url(#handoff-arrow)" />
+                <path d="M248 76H262" markerEnd="url(#handoff-arrow)" />
+                <path d="M497 76H511" markerEnd="url(#handoff-arrow)" />
+                <path d="M248 212H262" markerEnd="url(#handoff-arrow)" />
+                <path d="M497 212H511" markerEnd="url(#handoff-arrow)" />
+              </>
+            )}
+            <path d={`M148 ${aY + 116}H162`} markerEnd="url(#handoff-arrow)" />
+            <path d={`M297 ${aY + 116}H311`} markerEnd="url(#handoff-arrow)" />
+            <path d={`M446 ${aY + 116}H460`} markerEnd="url(#handoff-arrow)" />
+            <path d={`M595 ${aY + 116}H609`} markerEnd="url(#handoff-arrow)" />
+            <path d={`M380 ${aY + 182}V${aY + 196}`} markerEnd="url(#handoff-arrow)" />
+            <path d={`M248 ${nY + 75}H262`} markerEnd="url(#handoff-arrow)" />
+            <path d={`M497 ${nY + 75}H511`} markerEnd="url(#handoff-arrow)" />
+          </g>
+
+          {screener && (
+          <>
+          {/* Band 1 — the part the teacher did */}
+          <rect
+            x="4"
+            y="8"
+            width="752"
+            height="112"
+            rx="10"
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.25"
+            strokeWidth="1.25"
+          />
+          <text x="16" y="28" fontSize="13" fontWeight="600" fill={INK}>
+            Done · before any skill ran
+          </text>
+          {doneCards.map(([title, l1, l2], i) => (
+            <g key={title}>
+              <rect
+                x={cardX[i]}
+                y="40"
+                width={cardW}
+                height="72"
+                rx="8"
+                fill={GOOD}
+                fillOpacity="0.1"
+                stroke={GOOD}
+                strokeWidth="1.5"
+              />
+              {tick(cardX[i] + 14, 56)}
+              <text x={cardX[i] + 34} y="62" fontSize="13" fontWeight="600" fill={INK}>
+                {title}
+              </text>
+              <text x={cardX[i] + 14} y="81" fontSize="11.5" fill={QUIET}>
+                {l1}
+              </text>
+              <text x={cardX[i] + 14} y="98" fontSize="11.5" fill={QUIET}>
+                {l2}
+              </text>
+            </g>
+          ))}
+
+          {/* Band 2 — the three screener skills */}
+          <rect
+            x="4"
+            y="136"
+            width="752"
+            height="128"
+            rx="10"
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.25"
+            strokeWidth="1.25"
+          />
+          <text x="16" y="156" fontSize="13" fontWeight="600" fill={INK}>
+            Done · the Idea Screener, three skills in a row
+          </text>
+          {skillCards.map(([title, skill, state, detail], i) => (
+            <g key={skill}>
+              <rect
+                x={cardX[i]}
+                y="168"
+                width={cardW}
+                height="88"
+                rx="8"
+                fill={GOOD}
+                fillOpacity="0.1"
+                stroke={GOOD}
+                strokeWidth="1.5"
+              />
+              {tick(cardX[i] + 14, 183)}
+              <text x={cardX[i] + 34} y="189" fontSize="13" fontWeight="600" fill={INK}>
+                {title}
+              </text>
+              <text x={cardX[i] + 14} y="208" fontSize="11.5" fill={INK}>
+                {skill}
+              </text>
+              <text x={cardX[i] + 14} y="226" fontSize="11.5" fontWeight="600" fill={GOOD}>
+                {state}
+              </text>
+              <text x={cardX[i] + 14} y="244" fontSize="11.5" fill={QUIET}>
+                {detail}
+              </text>
+            </g>
+          ))}
+
+          </>
+          )}
+
+          {/* Band 3 — the Architect track, coloured by what has actually run */}
+          <rect
+            x="4"
+            y={aY}
+            width="752"
+            height="182"
+            rx="10"
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.25"
+            strokeWidth="1.25"
+          />
+          <text x="16" y={aY + 20} fontSize="13" fontWeight="600" fill={INK}>
+            {nextStage ? "Next · the Curriculum Architect" : "Done · the Curriculum Architect"}
+          </text>
+          <text x="16" y={aY + 36} fontSize="11.5" fill={QUIET}>
+            Fixed order. A hard gate stops the run for a human to approve before the next stage.
+          </text>
+          {track.map((stage, i) => {
+            const mid = colX[i] + colW / 2;
+            const done = stage.state === "done";
+            const partial = stage.state === "partial";
+            return (
+              <g key={stage.id}>
+                <text
+                  x={mid}
+                  y={aY + 64}
+                  fontSize="13"
+                  fontWeight="600"
+                  textAnchor="middle"
+                  fill={INK}
+                >
+                  {stage.id}
+                </text>
+                <text x={mid} y={aY + 78} fontSize="11.5" textAnchor="middle" fill={QUIET}>
+                  {stage.label}
+                </text>
+                <rect
+                  x={colX[i]}
+                  y={aY + 88}
+                  width={colW}
+                  height="56"
+                  rx="8"
+                  fill={done ? GOOD : partial ? QUIET : "none"}
+                  fillOpacity={done ? 0.12 : partial ? 0.08 : 1}
+                  stroke={done ? GOOD : QUIET}
+                  strokeOpacity={done ? 1 : 0.3}
+                  strokeWidth={done ? 1.5 : 1.25}
+                />
+                {stage.active && (
+                  <rect
+                    x={colX[i] - 4}
+                    y={aY + 84}
+                    width={colW + 8}
+                    height="64"
+                    rx="11"
+                    fill="none"
+                    stroke={NEXT}
+                    strokeWidth="2"
+                  />
+                )}
+                <text
+                  x={mid}
+                  y={aY + 112}
+                  fontSize="11.5"
+                  fontWeight={done || stage.active ? "600" : undefined}
+                  textAnchor="middle"
+                  fill={done ? GOOD : stage.active || partial ? INK : QUIET}
+                >
+                  {stage.headline}
+                </text>
+                <text x={mid} y={aY + 132} fontSize="11.5" textAnchor="middle" fill={QUIET}>
+                  {stage.gate} gate
+                </text>
+                {stage.active && (
+                  <g>
+                    <rect
+                      x={colX[i]}
+                      y={aY + 152}
+                      width={colW}
+                      height="20"
+                      rx="6"
+                      fill={NEXT}
+                      fillOpacity="0.12"
+                      stroke={NEXT}
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x={mid}
+                      y={aY + 166}
+                      fontSize="11"
+                      fontWeight="600"
+                      textAnchor="middle"
+                      fill={INK}
+                    >
+                      NEXT UP
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Band 4 — the deck stages that exist upstream but not here */}
+          <rect
+            x="4"
+            y={nY}
+            width="752"
+            height="112"
+            rx="10"
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.25"
+            strokeWidth="1.25"
+          />
+          <text x="16" y={nY + 20} fontSize="13" fontWeight="600" fill={QUIET}>
+            Not built here · what comes after the slide outline
+          </text>
+          <text x="16" y={nY + 36} fontSize="11.5" fill={QUIET}>
+            The full pipeline runs three more reviewed stages past S4. None of them exists yet.
+          </text>
+          {NOT_BUILT.map(([title, detail], i) => (
+            <g key={title}>
+              <rect
+                x={cardX[i]}
+                y={nY + 46}
+                width={cardW}
+                height="58"
+                rx="8"
+                fill="none"
+                stroke={QUIET}
+                strokeOpacity="0.3"
+                strokeWidth="1.25"
+                strokeDasharray="5 4"
+              />
+              <text x={cardX[i] + 14} y={nY + 68} fontSize="13" fontWeight="600" fill={QUIET}>
+                {title}
+              </text>
+              <text x={cardX[i] + 14} y={nY + 87} fontSize="11.5" fill={QUIET}>
+                {detail}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
+
+      {callout}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-full border border-[#6E5E42]/30 bg-white/50 px-4 py-2 text-sm text-[#2B2419] transition-colors hover:border-[#6E5E42]/50 hover:bg-white/70"
+        >
+          {backLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onStartOver}
+          className="text-sm text-[#2B2419]/55 underline underline-offset-4 transition-colors hover:text-[#2B2419]"
+        >
+          {startOverLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type SavedIdea = {
+  kind: "idea";
+  id: string;
+  idea: string;
+  title: string;
+  saved: string;
+  artifacts: string[];
+  mock: boolean;
+  verdict: string;
+  score: number | null;
+  level: string;
+  level_label: string;
+  sessions: number | null;
+  days: number | null;
+  shopping: number | null;
+  intake: boolean;
+};
+
+function savedOn(iso: string) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// Everything saved, in one place: Curriculum Architect projects, which have
+// stages and run records, and screened ideas, which have neither. They are
+// listed apart because nothing turns one into the other -- see
+// docs/ARCHITECTURE_FINDINGS.md -- and merging them would hide that.
+function ProjectsStage({ onClose }: { onClose: () => void }) {
+  const [projects, setProjects] = useState<ProjectStatus[] | null>(null);
+  const [ideas, setIdeas] = useState<SavedIdea[] | null>(null);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const hash = useHash();
+  const chosenProject = hash.match(/^#projects\/(.+)$/)?.[1];
+  const chosenIdea = hash.match(/^#ideas\/(.+)$/)?.[1];
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/projects`);
+        if (!res.ok) {
+          const body = await res.json().catch(() => null);
+          throw new Error(body?.detail ?? `Server returned ${res.status}`);
+        }
+        const data: {
+          projects: ProjectStatus[];
+          ideas: SavedIdea[];
+          engine_error: string | null;
+        } = await res.json();
+        if (!live) return;
+        setProjects(data.projects);
+        setIdeas(data.ideas);
+        setEngineError(data.engine_error);
+      } catch (err) {
+        if (live) setError(err instanceof Error ? err.message : "Could not load what is saved.");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const project = projects?.find((p) => p.id === decodeURIComponent(chosenProject ?? "")) ?? null;
+  const idea = ideas?.find((i) => i.id === decodeURIComponent(chosenIdea ?? "")) ?? null;
+  const roadmapCount = ideas?.filter((i) => i.artifacts.includes("roadmap")).length ?? 0;
+
+  if (project) {
+    const target = project.next_stage + (project.next_lesson ? ` for ${project.next_lesson}` : "");
+    const lessonFlag = project.next_lesson ? ` --lesson ${project.next_lesson}` : "";
+    return (
+      <HandoffStage
+        screener={null}
+        track={project.stages}
+        nextStage={project.next_stage}
+        nextLesson={project.next_lesson}
+        heading={`${project.id} — where it stands`}
+        intro={`${project.note}. ${project.runs} run${
+          project.runs === 1 ? "" : "s"
+        } recorded. This project was created directly in the engine, so it has no questionnaire or screening record.`}
+        callout={
+          <div
+            className={`rounded-2xl border-2 px-5 py-4 ${
+              project.next_stage
+                ? "border-sky-500/40 bg-sky-400/10"
+                : "border-emerald-500/40 bg-emerald-400/10"
+            }`}
+          >
+            <h3 className="text-sm font-semibold text-[#2B2419]">
+              {project.next_stage ? `Next up: ${target}` : "Nothing queued — every stage approved"}
+            </h3>
+            {project.next_stage ? (
+              <>
+                <code className="mt-2 block overflow-x-auto rounded-lg bg-white/60 px-3 py-2 text-xs text-[#2B2419]">
+                  orchestrator_v2 run-skill {project.next_stage} --project {project.id}
+                  {lessonFlag}
+                </code>
+                <p className="mt-2 text-sm text-[#2B2419]/75">
+                  {project.next_gate === "hard"
+                    ? "Its gate is hard, so the run stops there for a human to approve before the next stage can start."
+                    : "Its gate is soft, so it carries on without stopping for approval."}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1.5 text-sm text-[#2B2419]/75">
+                The next move is an export, not another stage — and the deck stages above are the
+                ones that do not exist yet.
+              </p>
+            )}
+            <p className="mt-2 text-xs text-[#2B2419]/55">
+              An approval records that a human cleared the stage. It does not record whether the
+              content came from a live model.
+            </p>
+          </div>
+        }
+        onBack={() => setHash("projects")}
+        backLabel="Back to the list"
+        onStartOver={onClose}
+        startOverLabel="Leave the browser"
+      />
+    );
+  }
+
+  if (idea) {
+    const level = (["level_1", "level_2", "level_3"] as const).find((l) => l === idea.level) ?? null;
+    const verdict =
+      (["feasible", "feasible_with_changes", "needs_more_info", "not_feasible"] as const).find(
+        (v) => v === idea.verdict,
+      ) ?? null;
+    const shape = [
+      idea.days ? `${idea.days} days` : null,
+      idea.sessions ? `${idea.sessions} sessions` : null,
+      idea.shopping ? `${idea.shopping} parts` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <HandoffStage
+        screener={{ level, verdict, intake: idea.intake }}
+        track={FRESH_TRACK}
+        nextStage="S1"
+        nextLesson=""
+        heading={idea.title}
+        intro={`Screened ${savedOn(idea.saved)}${shape ? `. ${shape}` : ""}. ${
+          idea.mock
+            ? "This one ran in mock mode, so the content is placeholder."
+            : "Saved in output/, with no Curriculum Architect stages of its own."
+        }`}
+        callout={
+          <div className="rounded-2xl border-2 border-sky-500/40 bg-sky-400/10 px-5 py-4">
+            <h3 className="text-sm font-semibold text-[#2B2419]">
+              Next up: this has to become a project
+            </h3>
+            <p className="mt-1.5 text-sm text-[#2B2419]/75">
+              The roadmap is saved, but nothing in the pipeline turns one into a Curriculum
+              Architect project, so S1 cannot start from it. Today that crossing is a hand-run{" "}
+              <code>orchestrator_v2 create-project</code>.
+            </p>
+            <p className="mt-2 text-xs text-[#2B2419]/55">
+              {roadmapCount} roadmap{roadmapCount === 1 ? " has" : "s have"} been saved and none
+              has crossed into the engine. That is a gap in the pipeline, not a problem with this
+              idea.
+            </p>
+          </div>
+        }
+        onBack={() => setHash("projects")}
+        backLabel="Back to the list"
+        onStartOver={onClose}
+        startOverLabel="Leave the browser"
+      />
+    );
+  }
+
+  return (
+    <div className="animate-fade-in flex-1 space-y-4 py-2">
+      <div className="rounded-2xl border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
+        <h2 className="text-lg font-semibold text-[#2B2419]">Existing projects</h2>
+        <p className="mt-1 text-sm text-[#2B2419]/65">
+          Everything saved so far. Pick any of them to see where it sits and what would run next.
+        </p>
+
+        {error && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800">
+            <WarningIcon className="mt-0.5 h-4 w-4 shrink-0" />
+            {error}
+          </div>
+        )}
+        {engineError && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800">
+            <WarningIcon className="mt-0.5 h-4 w-4 shrink-0" />
+            Couldn&rsquo;t read the Curriculum Architect engine ({engineError}) &mdash; showing
+            saved ideas only.
+          </div>
+        )}
+        {!projects && !ideas && !error && (
+          <p className="mt-4 text-sm text-[#2B2419]/55">Reading what is saved…</p>
+        )}
+
+        {!!projects?.length && (
+          <>
+            <h3 className="mt-5 text-sm font-semibold text-[#2B2419]">
+              In the Curriculum Architect ({projects.length})
+            </h3>
+            <p className="text-xs text-[#2B2419]/55">
+              Created in the engine. These have stages and run records.
+            </p>
+            <div className="mt-2 space-y-2">
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setHash(`projects/${encodeURIComponent(p.id)}`)}
+                  className="block w-full rounded-xl border border-[#6E5E42]/20 bg-white/50 px-4 py-3 text-left transition-colors hover:border-sky-400/50 hover:bg-white/80"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium text-[#2B2419]">{p.id}</span>
+                    <span className="text-xs text-[#2B2419]/55">
+                      {p.next_stage
+                        ? `next: ${p.next_stage}${p.next_lesson ? ` for ${p.next_lesson}` : ""}`
+                        : "every stage approved"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-sm text-[#2B2419]/65">{p.note}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {p.stages.map((s) => (
+                      <span
+                        key={s.id}
+                        title={`${s.id} — ${s.headline}`}
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                          s.state === "done"
+                            ? "bg-emerald-400/20 text-emerald-800"
+                            : s.state === "partial"
+                              ? "bg-amber-400/20 text-amber-800"
+                              : "bg-[#6E5E42]/10 text-[#2B2419]/45"
+                        } ${s.active ? "ring-1 ring-sky-500/60" : ""}`}
+                      >
+                        {s.id}
+                      </span>
+                    ))}
+                    <span className="ml-1 text-[11px] text-[#2B2419]/45">
+                      {p.runs} run{p.runs === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {!!ideas?.length && (
+          <>
+            <h3 className="mt-6 text-sm font-semibold text-[#2B2419]">
+              Screened ideas ({ideas.length})
+            </h3>
+            <p className="text-xs text-[#2B2419]/55">
+              Saved by the Idea Screener. None has become a project yet.
+            </p>
+            <div className="mt-2 space-y-2">
+              {ideas.map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  onClick={() => setHash(`ideas/${encodeURIComponent(i.id)}`)}
+                  className="block w-full rounded-xl border border-[#6E5E42]/20 bg-white/40 px-4 py-3 text-left transition-colors hover:border-sky-400/50 hover:bg-white/80"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium text-[#2B2419]">{i.title}</span>
+                    <span className="shrink-0 text-xs text-[#2B2419]/55">{savedOn(i.saved)}</span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {i.mock && (
+                      <span className="rounded bg-[#6E5E42]/15 px-1.5 py-0.5 font-medium text-[#2B2419]/55">
+                        mock
+                      </span>
+                    )}
+                    {i.level_label && (
+                      <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 font-medium text-cyan-800">
+                        {i.level_label}
+                      </span>
+                    )}
+                    {i.verdict && (
+                      <span className="rounded bg-sky-400/15 px-1.5 py-0.5 font-medium text-sky-800">
+                        {i.verdict.replace(/_/g, " ")}
+                        {i.score !== null ? ` · ${i.score}` : ""}
+                      </span>
+                    )}
+                    {i.days && (
+                      <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 font-medium text-emerald-800">
+                        {i.days} days
+                      </span>
+                    )}
+                    <span className="text-[#2B2419]/45">
+                      {Array.from(new Set(i.artifacts)).sort().join(" · ")}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-full border border-[#6E5E42]/30 bg-white/50 px-4 py-2 text-sm text-[#2B2419] transition-colors hover:border-[#6E5E42]/50 hover:bg-white/70"
+        >
+          Back to the screener
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Page() {
-  // The questionnaire runs first; the screener opens once it's done or skipped.
-  const [stage, setStage] = useState<"questionnaire" | "screener">("questionnaire");
+  // The questionnaire runs first, then the screener; the handoff view opens
+  // once a roadmap exists and shows what the Architect would run next.
+  const [stage, setStage] = useState<"questionnaire" | "screener" | "handoff">(
+    "questionnaire",
+  );
+  // The project browser rides on the URL hash, so opening it never disturbs
+  // the screening stage underneath -- closing it drops you back where you were.
+  const hash = useHash();
+  const view =
+    hash.startsWith("#projects") || hash.startsWith("#ideas") ? "projects" : stage;
   const [bank, setBank] = useState<QuestionBank | null>(null);
   const [bankError, setBankError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<IntakeAnswers>({});
@@ -1203,10 +1998,17 @@ export default function Page() {
     }
   }
 
+  // The feasibility result lives in the transcript rather than its own state,
+  // so the handoff view reads the last screened verdict back out of it.
+  const latestVerdict =
+    [...messages].reverse().find((m) => m.role === "assistant" && m.status === "done")?.assessment
+      ?.verdict ?? null;
+
   function startOver() {
     setMessages([]);
     setAnswers({});
     resetInterview();
+    setRoadmap(null);
     setStage("questionnaire");
   }
 
@@ -1280,9 +2082,18 @@ export default function Page() {
               Five questions, a feasibility read, then a roadmap &mdash; in one pass.
             </p>
           </div>
+          {view !== "projects" && (
+            <button
+              type="button"
+              onClick={() => setHash("projects")}
+              className="ml-auto shrink-0 rounded-full border border-[#6E5E42]/30 bg-white/50 px-4 py-2 text-sm text-[#2B2419] transition-colors hover:border-[#6E5E42]/50 hover:bg-white/70"
+            >
+              Existing projects
+            </button>
+          )}
         </header>
 
-        {stage === "questionnaire" && bank && (
+        {view === "questionnaire" && bank && (
           <QuestionnaireStage
             bank={bank}
             answers={answers}
@@ -1292,13 +2103,53 @@ export default function Page() {
           />
         )}
 
-        {stage === "questionnaire" && !bank && !bankError && (
+        {view === "questionnaire" && !bank && !bankError && (
           <div className="rounded-2xl border border-[#6E5E42]/20 bg-white/40 px-5 py-4 text-sm text-[#2B2419]/55">
             Loading the questions…
           </div>
         )}
 
-        {stage === "screener" && (
+        {view === "projects" && <ProjectsStage onClose={() => setHash("")} />}
+
+        {view === "handoff" && (
+          <HandoffStage
+            screener={{
+              level: sessionLevel,
+              verdict: latestVerdict,
+              intake: !!intakePayload(),
+            }}
+            track={FRESH_TRACK}
+            nextStage="S1"
+            nextLesson=""
+            heading="Where this idea goes next"
+            intro="The Idea Screener is done. Building the actual lessons is the Curriculum Architect, and it runs five stages in a fixed order with a human approving each one."
+            callout={
+              <div className="rounded-2xl border-2 border-sky-500/40 bg-sky-400/10 px-5 py-4">
+                <h3 className="text-sm font-semibold text-[#2B2419]">
+                  Next up: S1, the domain plan
+                </h3>
+                <p className="mt-1.5 text-sm text-[#2B2419]/75">
+                  &ldquo;{roadmap?.title ?? "Your idea"}&rdquo; has to become a project before S1
+                  can run — that is what seeds S0 from your answers. S1 then picks the lead and
+                  supporting domains, and stops at a hard gate for you to approve before S2
+                  starts.
+                </p>
+                <p className="mt-2 text-xs text-[#2B2419]/55">
+                  Nothing below the screener has run yet, so every Architect stage above is empty
+                  by design, not by failure. Two things the fuller pipeline covers are missing
+                  here entirely: choosing the system concept, and the parts-list and prototype
+                  review that has to happen before anyone spends money.
+                </p>
+              </div>
+            }
+            onBack={() => setStage("screener")}
+            backLabel="Back to the roadmap"
+            onStartOver={startOver}
+            startOverLabel="Screen another idea"
+          />
+        )}
+
+        {view === "screener" && (
         <>
         {bankError && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800">
@@ -1430,6 +2281,18 @@ export default function Page() {
           {roadmap && (
             <div className="animate-fade-in max-w-full rounded-2xl border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
               <RoadmapView roadmap={roadmap} level={sessionLevel ?? undefined} onShowParts={openPartsPanel} />
+            </div>
+          )}
+          {roadmap && (
+            <div className="animate-fade-in flex justify-center">
+              <button
+                type="button"
+                onClick={() => setStage("handoff")}
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 px-4 py-2 text-sm font-medium text-[#2B2419] shadow-lg shadow-emerald-500/20 transition-transform hover:scale-105"
+              >
+                See what runs next
+                <span aria-hidden="true">&rarr;</span>
+              </button>
             </div>
           )}
         </div>

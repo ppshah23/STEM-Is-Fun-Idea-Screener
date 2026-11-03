@@ -15,11 +15,11 @@ Usage:
         --product-line explorer --domains arduino,electronics
     python -m pipeline.orchestrator_v2 create-project my_fan --from-roadmap 20260101T000000Z_smart-fan \\
         --product-line explorer --domains arduino,electronics
-    python -m pipeline.orchestrator_v2 run-skill S1 --project my_fan --provider anthropic
+    python -m pipeline.orchestrator_v2 run-skill S1 --project my_fan --provider openai
     python -m pipeline.orchestrator_v2 approve-run --project my_fan S1-abcd1234
-    python -m pipeline.orchestrator_v2 run-skill S2 --project my_fan --provider anthropic
+    python -m pipeline.orchestrator_v2 run-skill S2 --project my_fan --provider openai
     python -m pipeline.orchestrator_v2 approve-run --project my_fan S2-abcd1234
-    python -m pipeline.orchestrator_v2 run-skill S3 --project my_fan --lesson lesson1 --provider anthropic
+    python -m pipeline.orchestrator_v2 run-skill S3 --project my_fan --lesson lesson1 --provider openai
     python -m pipeline.orchestrator_v2 approve-run --project my_fan S3-abcd1234
     python -m pipeline.orchestrator_v2 list-runs --project my_fan
 
@@ -48,9 +48,14 @@ from dotenv import load_dotenv
 
 from . import io, v2_bridge
 
-# v2's own .env is optional and may not exist; its AnthropicMessagesClient
-# just reads os.environ["ANTHROPIC_API_KEY"] directly (no dotenv loading of
-# its own), so reuse this project's key for --provider anthropic runs here.
+# v2's OpenAIResponsesClient reads os.environ["OPENAI_API_KEY"] directly and
+# does no dotenv loading of its own, so loading this project's .env here is
+# what lets `--provider openai` pick up a key kept alongside this project's.
+#
+# NOTE: v2 has no Anthropic client, so there is no `--provider openai`,
+# even though this project's own pipeline/ runs on Claude. Crossing into the
+# Architect live therefore means an OpenAI key and v2's `openai` extra.
+# See docs/ARCHITECTURE_FINDINGS.md 1.1.
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 
@@ -206,8 +211,13 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument(
         "--provider",
         default="fake",
-        choices=["fake", "anthropic"],
-        help="LLM provider (anthropic requires ANTHROPIC_API_KEY in the v2 checkout's .env; supports S1, S2, S3)",
+        choices=["fake", "openai"],
+        help=(
+            "LLM provider, limited to what v2's get_llm_client actually accepts. "
+            "fake replays fixtures and needs no key. openai needs OPENAI_API_KEY "
+            "and v2's `openai` extra, and supports S1, S2, S3. There is no "
+            "anthropic option -- v2 has no Anthropic client."
+        ),
     )
     p_run.add_argument("--lesson")
     p_run.set_defaults(func=cmd_run_skill)
