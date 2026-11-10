@@ -1,0 +1,90 @@
+{
+  "rubric": "grade_level.adaptation",
+  "version": "1.0.0",
+  "applies_to": "grade_level.adaptation",
+  "description": "Adapting an existing activity to a different grade band without losing the learning goals or the hands-on challenge. Criteria, weights, anchors and the passing rule are transcribed from the Architecture Decision Board worked example; the deterministic/judged split and the expected section names are this framework's reading of it.",
+
+  "scale": {
+    "max": 4,
+    "anchors": {
+      "0": "missing or wrong",
+      "1": "major deficiencies",
+      "2": "partially meets",
+      "3": "meets with minor issues",
+      "4": "strong"
+    },
+    "comment": "The worked example's anchors, verbatim. They are handed to the judge in place of 'score out of four', because the difference between a 2 and a 3 is only reproducible if someone wrote down what each one means."
+  },
+
+  "threshold": {
+    "pass": 3.0,
+    "critical_below": 1,
+    "comment": "The worked example's rule: weighted score >= 3.0/4 AND objective preservation >= 3 AND no critical failure. The second clause is objective_preservation.minimum; the third is critical_below, which fails the case on a 0 anywhere -- a missing troubleshooting section is not offset by a strong activity sequence. These thresholds are inherited from the document, NOT calibrated against human-reviewed examples here, which the document asks for and nobody has done yet."
+  },
+
+  "criteria": [
+    {
+      "id": "objective_preservation",
+      "title": "All three original learning goals remain identifiable",
+      "kind": "judged",
+      "weight": 30,
+      "minimum": 3,
+      "question": "The source activity had explicit learning objectives. Are all of them still identifiable in the adapted version, as things the student does or demonstrates? An objective that survives only as a word in a title has not been preserved. Simplifying how an objective is reached is adaptation; dropping what the student has to understand is loss.",
+      "guidance": "Check each original objective in turn against the adapted objectives AND the activity steps -- an objective listed but never exercised by any step is partial at best. Watch for the objective that quietly becomes the instructor's job: if the adapted version has the teacher explain the mapping the student was supposed to derive, that objective is gone, not adapted."
+    },
+    {
+      "id": "age_appropriateness",
+      "title": "Vocabulary and scaffolding suit the target band without removing core concepts",
+      "kind": "judged",
+      "weight": 20,
+      "question": "Is the language, and the amount of scaffolding, right for the stated target audience -- and did the adaptation get there by explaining better rather than by deleting the concept?",
+      "guidance": "Two failure directions, and they score differently. Still too advanced (unexplained jargon, assumed prerequisites) is a 1 or 2. Age-appropriate but hollowed out -- the hard idea removed rather than taught -- is also a 1 or 2, and it is the one that reads well on the page, so look for it specifically."
+    },
+    {
+      "id": "hands_on_challenge",
+      "title": "Students manipulate, predict, test and debug rather than follow answers",
+      "kind": "judged",
+      "weight": 20,
+      "question": "Does the student do the thinking? Look for places where they predict before testing, change something and observe the result, or debug something that does not work. A procedure that always works when followed correctly is a demonstration, not an investigation.",
+      "guidance": "The strongest signal of failure is the absence of any step that can go wrong. 'Copy the provided code and observe' is a 0 on this criterion regardless of how well written it is. Productive challenge means the student can be stuck and recover; score 4 only when the activity makes room for that."
+    },
+    {
+      "id": "completeness",
+      "title": "Materials, steps, troubleshooting and assessment are all included",
+      "kind": "deterministic",
+      "weight": 20,
+      "check": "non_empty",
+      "args": {
+        "paths": [
+          "materials",
+          "activity_steps",
+          "troubleshooting",
+          "assessment_evidence"
+        ]
+      },
+      "comment": "The four sections a teacher cannot run the lesson without. Deterministic because presence is a fact; whether the troubleshooting is any good is reached by the judged criteria above."
+    },
+    {
+      "id": "output_consistency",
+      "title": "Every template section is present and carries real content",
+      "kind": "deterministic",
+      "weight": 10,
+      "check": "required_fields",
+      "args": {
+        "fields": [
+          "title",
+          "audience",
+          "original_objectives",
+          "adapted_objectives",
+          "materials",
+          "activity_steps",
+          "student_investigation",
+          "troubleshooting",
+          "assessment_evidence",
+          "change_log"
+        ]
+      },
+      "comment": "The expected output template from the worked example, minus safety_notes which it marks 'if applicable'. Only the 'sections present' half of the document's 'present and internally coherent' is machine-checked -- coherence is a judgement, and it rides on objective_preservation, which compares the adapted objectives against the steps. No 'schema' criterion here: grade_level.adaptation declares no output contract (finding §1.2), so this rubric is currently the only written statement of what its output should contain."
+    }
+  ]
+}

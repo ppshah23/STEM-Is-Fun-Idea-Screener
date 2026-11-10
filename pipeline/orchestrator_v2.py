@@ -188,6 +188,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="orchestrator_v2", description="STEM-Is-Fun-V2 bridge into curriculum_developer_tool_v2"
     )
+    parser.add_argument(
+        "--workspace",
+        action="store_true",
+        help=(
+            "Read and write a workspace root inside this repo instead of the "
+            "curriculum_developer_tool_v2 checkout. Build one first with "
+            "`python -m pipeline.workspace init --project <slug>`."
+        ),
+    )
+    parser.add_argument(
+        "--workspace-path",
+        metavar="PATH",
+        help="A workspace other than ./workspace. Implies --workspace.",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_create = sub.add_parser("create-project")
@@ -248,6 +262,22 @@ def main(argv: list[str] | None = None) -> int:
     p_runs.set_defaults(func=cmd_list_runs)
 
     args = parser.parse_args(argv)
+
+    # Before anything dispatches: activate() rebinds v2_bridge.V2_ROOT, which
+    # froze at import time, so the switch has to happen while the only thing
+    # that has run is argument parsing.
+    if args.workspace or args.workspace_path:
+        from . import workspace
+
+        try:
+            root = workspace.activate(
+                Path(args.workspace_path) if args.workspace_path else None
+            )
+        except FileNotFoundError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"[workspace] {root}", file=sys.stderr)
+
     return args.func(args)
 
 

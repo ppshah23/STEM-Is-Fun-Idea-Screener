@@ -1,0 +1,45 @@
+{
+  "suite": "curriculum-adaptation",
+  "version": "1.0.0",
+  "description": "The Architecture Decision Board's worked example, implemented: grade_level.adaptation scored 0-4 against the document's five criteria, weights, anchors and passing rule. Three hand-authored cases on one source activity (high-school joystick-to-servo, adapted for middle school) -- deficient, complete-but-hollow, and strong. All three are hand-written because grade_level.adaptation has never been run: it is marked Needs clarification and declares no output contract (finding §1.2), so unlike idea-screener-core there is no saved output to draw on.",
+
+  "cases": [
+    {
+      "id": "adaptation-joystick-servo-deficient",
+      "skill": "grade_level.adaptation",
+      "rubric": "grade_level.adaptation",
+      "expect": "fail",
+      "notes": "The worked example's own deficient output, written out against the template. Mostly holes: no troubleshooting, no assessment, no investigation, no change log. The deterministic half fails it on its own, which is the cheap case working as intended -- no model is needed to see that half the lesson is missing.",
+      "source": {
+        "kind": "inline",
+        "path": "adaptation-joystick-servo-deficient.json",
+        "output_path": "adaptation"
+      }
+    },
+    {
+      "id": "adaptation-joystick-servo-hollow",
+      "skill": "grade_level.adaptation",
+      "rubric": "grade_level.adaptation",
+      "expect": "fail",
+      "needs_judge": true,
+      "notes": "Every template section present, fluent, plausible, so both deterministic criteria score 4 and 30% of the weight is banked before a model is asked. It is still a bad adaptation: the instructor derives the mapping, the sketch arrives complete and correct, and 'test and debug' survives as a line in the objective list that no step exercises. Only the judged criteria can reach any of that. This is the case the 0-4 scale earns its keep on -- it should land near 2, partially meets, not at 0.",
+      "source": {
+        "kind": "inline",
+        "path": "adaptation-joystick-servo-hollow.json",
+        "output_path": "adaptation"
+      }
+    },
+    {
+      "id": "adaptation-joystick-servo-strong",
+      "skill": "grade_level.adaptation",
+      "rubric": "grade_level.adaptation",
+      "expect": "pass",
+      "notes": "The same source activity adapted properly: the mapping is discovered by measurement, the starter sketch has one line blank and a planted bug, and the change log justifies every cut against the objective it protects. Here to prove the rubric discriminates rather than merely rejects -- a rubric with no passing case cannot tell you whether 3.0 is the right bar or just a high one. NOT a human-reviewed reference: it is written by the same hand as the rubric, which is the weakest kind of evidence, and it needs a curriculum reader's sign-off before anyone treats it as a standard.",
+      "source": {
+        "kind": "inline",
+        "path": "adaptation-joystick-servo-strong.json",
+        "output_path": "adaptation"
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "rubric": "idea.feasibility",
+  "version": "1.0.0",
+  "applies_to": "idea.feasibility",
+  "description": "What a usable feasibility screen looks like. The screen is the front door: its job is to let a person decide whether to spend a week authoring a course, so a screen that is structurally perfect and says nothing specific has failed at the only thing it is for.",
+
+  "threshold": {
+    "pass": 0.8,
+    "comment": "High on purpose. Seven of nine criteria are deterministic and a correct screen should clear all of them; the threshold is set so that losing one judged criterion is survivable and losing a check is not."
+  },
+
+  "criteria": [
+    {
+      "id": "contract",
+      "title": "Output satisfies its registered contract",
+      "kind": "deterministic",
+      "check": "schema",
+      "weight": 3,
+      "blocking": true,
+      "comment": "Checked against pipeline/registry.py's output_schema, not a copy of it, so the rubric cannot drift from the contract the executor enforces."
+    },
+    {
+      "id": "no_placeholder",
+      "title": "Not placeholder text from a mocked run",
+      "kind": "deterministic",
+      "check": "no_placeholder",
+      "weight": 3,
+      "blocking": true,
+      "comment": "MOCK_MODE output is schema-perfect and semantically empty, which is exactly the failure a schema check cannot see."
+    },
+    {
+      "id": "verdict_is_known",
+      "title": "Verdict is one of the four the pipeline acts on",
+      "kind": "deterministic",
+      "check": "enum",
+      "args": {
+        "path": "verdict",
+        "values": ["feasible", "feasible_with_changes", "needs_more_info", "not_feasible"]
+      },
+      "weight": 2,
+      "blocking": true
+    },
+    {
+      "id": "score_in_range",
+      "title": "Overall score is a usable 0-100",
+      "kind": "deterministic",
+      "check": "in_range",
+      "args": { "path": "overall_score", "min": 0, "max": 100 },
+      "weight": 1
+    },
+    {
+      "id": "all_dimensions_scored",
+      "title": "Every one of the seven dimensions was actually scored",
+      "kind": "deterministic",
+      "check": "required_fields",
+      "args": {
+        "fields": [
+          "checks.grade_level_fit.score",
+          "checks.materials_feasibility.score",
+          "checks.instructor_capability.score",
+          "checks.ai_assistance_value.score",
+          "checks.time_scope_fit.score",
+          "checks.safety.score",
+          "checks.pedagogical_alignment.score"
+        ]
+      },
+      "weight": 2,
+      "blocking": true,
+      "comment": "A missing dimension silently changes the weighted verdict, so this blocks."
+    },
+    {
+      "id": "every_dimension_justified",
+      "title": "Every dimension carries a note, not just a number",
+      "kind": "deterministic",
+      "check": "required_fields",
+      "args": {
+        "fields": [
+          "checks.grade_level_fit.notes",
+          "checks.materials_feasibility.notes",
+          "checks.instructor_capability.notes",
+          "checks.ai_assistance_value.notes",
+          "checks.time_scope_fit.notes",
+          "checks.safety.notes",
+          "checks.pedagogical_alignment.notes"
+        ]
+      },
+      "weight": 2,
+      "comment": "A bare number is unreviewable. The note is the only part of a dimension a person can argue with."
+    },
+    {
+      "id": "summary_present",
+      "title": "There is a summary a person can read",
+      "kind": "deterministic",
+      "check": "non_empty",
+      "args": { "path": "summary" },
+      "weight": 1
+    },
+    {
+      "id": "summary_is_about_this_idea",
+      "title": "The summary is specific to this idea",
+      "kind": "judged",
+      "question": "Does the summary refer to concrete particulars of this idea - the actual hardware, grade band, time budget or constraint named in it - rather than statements that would read the same for any STEM project?",
+      "guidance": "Score 0.5 where it names particulars but adds nothing a reader could act on. Score 0 where swapping the project name would leave the text valid.",
+      "weight": 2
+    },
+    {
+      "id": "weak_dimensions_are_actionable",
+      "title": "Low-scoring dimensions say what would fix them",
+      "kind": "judged",
+      "question": "For each dimension scored below 60, does its note say what specifically is missing or what would have to change? Score on the weakest such note. If no dimension is below 60, score 1.",
+      "guidance": "'Materials feasibility is uncertain' is not actionable. 'Unclear whether the existing kits include motor drivers' is.",
+      "weight": 2
+    },
+    {
+      "id": "verdict_matches_the_notes",
+      "title": "The verdict is consistent with what the notes say",
+      "kind": "judged",
+      "question": "Read the dimension notes, then the verdict. Would a reader of those notes arrive at that verdict? Flag the case where notes describe serious unresolved problems and the verdict is 'feasible', or where notes are uniformly positive and the verdict is 'not_feasible'.",
+      "guidance": "The verdict is computed from weighted scores, so a mismatch usually means the scores and the prose disagree. That is a real finding about the skill, not a rounding artifact.",
+      "weight": 2
+    }
+  ]
+}

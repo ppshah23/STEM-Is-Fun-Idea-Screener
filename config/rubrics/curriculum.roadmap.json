@@ -1,0 +1,123 @@
+{
+  "rubric": "curriculum.roadmap",
+  "version": "1.0.0",
+  "applies_to": "curriculum.roadmap",
+  "description": "What a roadmap has to get right before anyone plans around it. A roadmap is read by someone deciding whether they can run this next term and what they have to buy, so the criteria weight internal consistency and shopping specifics above prose quality.",
+
+  "threshold": {
+    "pass": 0.8,
+    "comment": "Same bar as the screen. The arithmetic criteria are the ones that catch real drafts out, so they are weighted and blocked accordingly."
+  },
+
+  "criteria": [
+    {
+      "id": "contract",
+      "title": "Output satisfies its registered contract",
+      "kind": "deterministic",
+      "check": "schema",
+      "weight": 3,
+      "blocking": true
+    },
+    {
+      "id": "no_placeholder",
+      "title": "Not placeholder text from a mocked run",
+      "kind": "deterministic",
+      "check": "no_placeholder",
+      "weight": 3,
+      "blocking": true
+    },
+    {
+      "id": "has_days",
+      "title": "There is at least one day planned",
+      "kind": "deterministic",
+      "check": "min_items",
+      "args": { "path": "days", "count": 1 },
+      "weight": 2,
+      "blocking": true
+    },
+    {
+      "id": "day_count_matches_sessions",
+      "title": "The session count and the days agree",
+      "kind": "deterministic",
+      "check": "counts_match",
+      "args": { "list_path": "days", "count_path": "total_sessions" },
+      "weight": 3,
+      "blocking": true,
+      "comment": "A plan that says five sessions and describes three is the single most visible way a roadmap is wrong, and nothing in the schema catches it."
+    },
+    {
+      "id": "days_are_distinct",
+      "title": "No day is a copy of another",
+      "kind": "deterministic",
+      "check": "distinct",
+      "args": { "path": "days", "key": "title" },
+      "weight": 2,
+      "comment": "Catches the structurally-perfect, pedagogically-empty plan: right number of days, same day repeated."
+    },
+    {
+      "id": "every_day_is_filled_in",
+      "title": "Every day has a summary, activities and materials",
+      "kind": "deterministic",
+      "check": "all_items_have",
+      "args": { "path": "days", "fields": ["title", "summary", "key_activities", "materials"] },
+      "weight": 2
+    },
+    {
+      "id": "session_length_is_plausible",
+      "title": "Session length is a real classroom number",
+      "kind": "deterministic",
+      "check": "in_range",
+      "args": { "path": "session_length_minutes", "min": 20, "max": 240 },
+      "weight": 1
+    },
+    {
+      "id": "shopping_list_exists",
+      "title": "There is a shopping list",
+      "kind": "deterministic",
+      "check": "min_items",
+      "args": { "path": "shopping_list", "count": 1 },
+      "weight": 2
+    },
+    {
+      "id": "shopping_items_are_sourceable",
+      "title": "Every part names something and says where to get it",
+      "kind": "deterministic",
+      "check": "all_items_have",
+      "args": { "path": "shopping_list", "fields": ["name", "url"] },
+      "weight": 2,
+      "comment": "A parts list without links is a research task handed back to the instructor."
+    },
+    {
+      "id": "activities_fit_the_minutes",
+      "title": "Each day's activities could fill the time claimed",
+      "kind": "judged",
+      "question": "For each day, compare the key activities against session_length_minutes. Could a class of beginners plausibly complete them in that time, allowing for setup and packing away? Score on the worst-fitting day.",
+      "guidance": "Score 0.5 for one or two optimistic days, 0 where a day's activities would need roughly double the stated time. Do not reward a day that is underfilled either - say so in the issue.",
+      "weight": 3
+    },
+    {
+      "id": "days_build_on_each_other",
+      "title": "The days form a progression",
+      "kind": "judged",
+      "question": "Does each day depend on what the previous day produced, so that the order matters? Or could the days be shuffled without anything breaking?",
+      "guidance": "A progression names what carries forward. Score 0 where the days are independent activities sharing a theme.",
+      "weight": 2
+    },
+    {
+      "id": "materials_match_the_shopping_list",
+      "title": "What the days need is what the list buys",
+      "kind": "judged",
+      "question": "Collect the materials named across the days and compare them with the shopping list. Is anything used on a day but never bought, or bought but never used?",
+      "guidance": "Name the specific items in the issue. Consumables and common classroom items are fair to omit from the list; a microcontroller is not.",
+      "weight": 3
+    },
+    {
+      "id": "open_questions_are_real",
+      "title": "Open questions are the ones that actually block planning",
+      "kind": "judged",
+      "question": "Are the open questions things that would change the plan if answered - budget, kit contents, room access, group size - rather than restatements of what the plan already says?",
+      "guidance": "An empty list is fine and scores 1 if the plan genuinely has no unresolved dependencies. A list of rhetorical questions scores 0.",
+      "weight": 1
+    }
+  ]
+}

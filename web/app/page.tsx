@@ -940,19 +940,41 @@ const ARCHITECT_STAGES: { id: string; label: string; gate: string; note: string 
   { id: "S4", label: "slide outline", gate: "soft", note: "once per lesson" },
 ];
 
-// Stages the fuller pipeline runs after the slide outline. Shown greyed
-// because none has an implementation here: export.pptx still raises
-// NotImplementedError. See docs/ARCHITECTURE_FINDINGS.md §3.11.
-const NOT_BUILT: [string, string][] = [
-  ["Slide text", "written from the outline"],
-  ["Deck build", "layout, assets, standards"],
-  ["PowerPoint", "export.pptx is a stub"],
+// Where the owner's pipeline forks after the lesson architecture, and neither
+// branch has an implementation here. Derived from the skill table in
+// CURRICULUM_SKILLS_QUICK_REFERENCE.md: 4.1 takes "the exact Skill 4
+// review/audit revision", which is our S2, so the pre-POC branch hangs off S2
+// rather than off the end. See docs/ARCHITECTURE_FINDINGS.md §3.11.
+const FORKS: { x: number; caption: string; note: string; nodes: [string, string][] }[] = [
+  {
+    x: 16,
+    caption: "Pre-POC path — not built here",
+    note: "Planning and parts. None of it buys anything.",
+    nodes: [
+      ["4.1 Feasibility review", "time, prep, resources, instructor attention"],
+      ["Instructor decision", "the teaching-approach call, recorded"],
+      ["4.2 A BOM recommendation", "sourced parts and prices — not an approved BOM"],
+      ["4.3 Prototype plan", "a bounded reference build, reconciled with 4.2"],
+      ["4.2 B Shopping list", "versioned BOM, only after explicit acceptance"],
+    ],
+  },
+  {
+    x: 394,
+    caption: "Deck path — not built here",
+    note: "Continues from the slide outline.",
+    nodes: [
+      ["7 Slide author", "slide text, media and notes specification"],
+      ["8 Slide builder", "how the deck gets assembled"],
+      ["9 PowerPoint builder", "renders it — export.pptx is a stub"],
+    ],
+  },
 ];
 
 const INK = "#2B2419";
 const QUIET = "#6E5E42";
 const GOOD = "#059669";
 const NEXT = "#0284C7";
+const SOON = "#B45309";
 
 // Where this idea sits once the roadmap exists: the Idea Screener half is
 // finished, the Architect half has not begun, because a roadmap is not yet a
@@ -975,6 +997,7 @@ type ProjectStatus = {
   next_lesson: string;
   next_gate: string;
   stages: ArchitectStage[];
+  blocked?: string | null;
 };
 
 // A freshly screened idea has no project yet, so nothing on the Architect
@@ -1027,7 +1050,7 @@ function HandoffStage({
   // record, so the drawing starts at the Architect track and shifts up.
   const aY = screener ? 280 : 8;
   const nY = aY + 198;
-  const height = aY + 320;
+  const height = aY + 600;
   const level = screener?.level ?? null;
   const verdict = screener?.verdict ?? null;
   const tick = (x: number, y: number) => (
@@ -1307,46 +1330,104 @@ function HandoffStage({
             );
           })}
 
-          {/* Band 4 — the deck stages that exist upstream but not here */}
-          <rect
-            x="4"
-            y={nY}
-            width="752"
-            height="112"
-            rx="10"
+          {/* Band 4 — the fork. Both branches exist upstream, neither here. */}
+          <path
+            d={`M379 ${aY + 182}V${aY + 192}H191V${nY + 30}`}
             fill="none"
             stroke={QUIET}
-            strokeOpacity="0.25"
+            strokeOpacity="0.55"
             strokeWidth="1.25"
+            strokeDasharray="5 4"
+            markerEnd="url(#handoff-arrow)"
           />
-          <text x="16" y={nY + 20} fontSize="13" fontWeight="600" fill={QUIET}>
-            Not built here · what comes after the slide outline
+          <path
+            d={`M677 ${aY + 182}V${aY + 192}H569V${nY + 30}`}
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.55"
+            strokeWidth="1.25"
+            strokeDasharray="5 4"
+            markerEnd="url(#handoff-arrow)"
+          />
+          <text x="285" y={nY + 18} fontSize="11.5" textAnchor="middle" fill={QUIET}>
+            from S2
           </text>
-          <text x="16" y={nY + 36} fontSize="11.5" fill={QUIET}>
-            The full pipeline runs three more reviewed stages past S4. None of them exists yet.
+          <text x="623" y={nY + 18} fontSize="11.5" textAnchor="middle" fill={QUIET}>
+            from S4
           </text>
-          {NOT_BUILT.map(([title, detail], i) => (
-            <g key={title}>
-              <rect
-                x={cardX[i]}
-                y={nY + 46}
-                width={cardW}
-                height="58"
-                rx="8"
-                fill="none"
-                stroke={QUIET}
-                strokeOpacity="0.3"
-                strokeWidth="1.25"
-                strokeDasharray="5 4"
-              />
-              <text x={cardX[i] + 14} y={nY + 68} fontSize="13" fontWeight="600" fill={QUIET}>
-                {title}
-              </text>
-              <text x={cardX[i] + 14} y={nY + 87} fontSize="11.5" fill={QUIET}>
-                {detail}
-              </text>
-            </g>
-          ))}
+
+          {FORKS.map((fork) => {
+            const panelH = 56 + fork.nodes.length * 46 + (fork.nodes.length - 1) * 12 + 12;
+            const centre = fork.x + 175;
+            return (
+              <g key={fork.caption}>
+                <rect
+                  x={fork.x}
+                  y={nY + 34}
+                  width="350"
+                  height={panelH}
+                  rx="10"
+                  fill="none"
+                  stroke={QUIET}
+                  strokeOpacity="0.3"
+                  strokeWidth="1.25"
+                  strokeDasharray="5 4"
+                />
+                <text
+                  x={fork.x + 16}
+                  y={nY + 56}
+                  fontSize="13"
+                  fontWeight="600"
+                  fill={QUIET}
+                >
+                  {fork.caption}
+                </text>
+                <text x={fork.x + 16} y={nY + 72} fontSize="11.5" fill={QUIET}>
+                  {fork.note}
+                </text>
+                {fork.nodes.map(([title, detail], i) => {
+                  const y = nY + 90 + i * 58;
+                  return (
+                    <g key={title}>
+                      {i > 0 && (
+                        <path
+                          d={`M${centre} ${y - 12}V${y - 2}`}
+                          fill="none"
+                          stroke={QUIET}
+                          strokeOpacity="0.55"
+                          strokeWidth="1.25"
+                          markerEnd="url(#handoff-arrow)"
+                        />
+                      )}
+                      <rect
+                        x={fork.x + 16}
+                        y={y}
+                        width="318"
+                        height="46"
+                        rx="8"
+                        fill="none"
+                        stroke={QUIET}
+                        strokeOpacity="0.3"
+                        strokeWidth="1.25"
+                      />
+                      <text
+                        x={fork.x + 32}
+                        y={y + 19}
+                        fontSize="13"
+                        fontWeight="600"
+                        fill={QUIET}
+                      >
+                        {title}
+                      </text>
+                      <text x={fork.x + 32} y={y + 36} fontSize="11.5" fill={QUIET}>
+                        {detail}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
         </svg>
       </div>
 
@@ -1366,6 +1447,481 @@ function HandoffStage({
           className="text-sm text-[#2B2419]/55 underline underline-offset-4 transition-colors hover:text-[#2B2419]"
         >
           {startOverLabel}
+        </button>
+        <button
+          type="button"
+          onClick={() => setHash("pipeline")}
+          className="ml-auto text-sm text-[#2B2419]/55 underline underline-offset-4 transition-colors hover:text-[#2B2419]"
+        >
+          See the whole pipeline
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The owner's whole pipeline, with this repo's coverage shaded onto it.
+//
+// This is deliberately a second drawing rather than more bands on the handoff
+// view: that one answers "where does my project stand", which only makes sense
+// for the stages that exist here. This one answers "how much of the pipeline
+// exists here at all", so it has to show the stages that do not.
+//
+// Every row is transcribed from the skill tables in
+// CURRICULUM_SKILLS_QUICK_REFERENCE.md (the owner's overview, 30 October
+// 2026); the coverage column is docs/ARCHITECTURE_FINDINGS.md §3.11.
+type Coverage = "built" | "stub" | "absent";
+type PipeNode = { title: string; intent: string; here: string; cover: Coverage };
+
+// Skills 1-4 run in order, and each one takes the previous one's full handoff.
+// Names are set two lines deep because the real ones do not fit a quarter of
+// the canvas, and abbreviating someone else's skill names is worse than wrapping.
+const SPINE: { num: string; name: [string, string]; intent: string; here: string; cover: Coverage }[] =
+  [
+    {
+      num: "Skill 1",
+      name: ["Curriculum", "Architect"],
+      intent: "coverage and gaps",
+      here: "Future stub only",
+      cover: "stub",
+    },
+    {
+      num: "Skill 2",
+      name: ["Curriculum", "Planner"],
+      intent: "scope, capabilities",
+      here: "S1 domain plan",
+      cover: "built",
+    },
+    {
+      num: "Skill 3",
+      name: ["System Concept", "Generator"],
+      intent: "picks the system",
+      here: "nothing here",
+      cover: "absent",
+    },
+    {
+      num: "Skill 4",
+      name: ["Lesson", "Builder"],
+      intent: "lesson architecture",
+      here: "S2 lesson architecture",
+      cover: "built",
+    },
+  ];
+
+// Skill 4's reviewed architecture is where the pipeline forks. Both branches
+// read the same revision; neither waits for the other.
+const BRANCHES: { x: number; caption: string; notes: [string, string]; nodes: PipeNode[] }[] = [
+  {
+    x: 16,
+    caption: "Pre-POC path",
+    notes: [
+      "Planning and parts. None of it buys anything.",
+      "4.2 A and 4.3 inform each other, both ways.",
+    ],
+    nodes: [
+      {
+        title: "4.1 Feasibility Review",
+        intent: "time, prep, resources, instructor attention",
+        here: "nothing here — and it is two gates, not one",
+        cover: "absent",
+      },
+      {
+        title: "Instructor decision",
+        intent: "the teaching-approach call, by a human",
+        here: "no chain should ever satisfy this one",
+        cover: "absent",
+      },
+      {
+        title: "4.2 A BOM Review",
+        intent: "sourced parts, vendor links, real prices",
+        here: "architect.t_bom · Future, blocked",
+        cover: "stub",
+      },
+      {
+        title: "4.3 Prototype Planner",
+        intent: "a bounded reference build, no tests claimed",
+        here: "nothing here",
+        cover: "absent",
+      },
+      {
+        title: "4.2 B BOM Review",
+        intent: "the actual shopping list, reconciled",
+        here: "accepted, not bought — no gate for that",
+        cover: "absent",
+      },
+    ],
+  },
+  {
+    x: 384,
+    caption: "Content and deck path",
+    notes: [
+      "Starts only after the human review of Skill 4.",
+      "A rendered deck is not classroom acceptance.",
+    ],
+    nodes: [
+      {
+        title: "Skill 5 Lesson Content Architect",
+        intent: "content blocks — no slide text",
+        here: "S3 lesson content",
+        cover: "built",
+      },
+      {
+        title: "Skill 6 Slide Architect",
+        intent: "slide sequence and pacing",
+        here: "S4 slide outline",
+        cover: "built",
+      },
+      {
+        title: "Skill 7 Slide Author",
+        intent: "slide text, media and notes spec",
+        here: "nothing here",
+        cover: "absent",
+      },
+      {
+        title: "Skill 8 Slide Builder",
+        intent: "how the deck gets assembled",
+        here: "nothing here",
+        cover: "absent",
+      },
+      {
+        title: "Skill 9 PowerPoint Builder",
+        intent: "renders or patches the approved deck",
+        here: "export.pptx raises NotImplementedError",
+        cover: "stub",
+      },
+    ],
+  },
+];
+
+// Drawn as a third branch rather than a straight continuation: upstream calls
+// these optional, and a mechanical course never reaches them.
+const CODE_PATH: { caption: string; notes: [string, string]; nodes: PipeNode[] } = {
+  caption: "Optional code path",
+  notes: [
+    "Snapshot entrypoints kept for continuity — no production-v2 counterpart, and not required stages.",
+    "Use only where the chosen course actually needs implementation code.",
+  ],
+  nodes: [
+    {
+      title: "CodeA Code Architect",
+      intent: "structure, reveal strategy",
+      here: "architect.t_code · Future",
+      cover: "stub",
+    },
+    {
+      title: "CodeB Code Author",
+      intent: "bring-up and starter code",
+      here: "architect.t_code · Future",
+      cover: "stub",
+    },
+    {
+      title: "CodeC Code Teaching",
+      intent: "notes and diagrams only",
+      here: "architect.t_code · Future",
+      cover: "stub",
+    },
+  ],
+};
+
+const COVER_LABEL: Record<Coverage, string> = {
+  built: "built here",
+  stub: "a Future stub, nothing runs",
+  absent: "no counterpart at all",
+};
+
+function PipelineStage({ onBack }: { onBack: () => void }) {
+  // One box drawing per coverage state, so a reader can tell what exists from
+  // the outline alone without matching colours to the legend.
+  const box = (x: number, y: number, w: number, h: number, cover: Coverage) => {
+    const stroke = cover === "built" ? GOOD : cover === "stub" ? SOON : QUIET;
+    return (
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx="8"
+        fill={cover === "absent" ? "none" : stroke}
+        fillOpacity={cover === "absent" ? undefined : cover === "built" ? 0.1 : 0.08}
+        stroke={stroke}
+        strokeOpacity={cover === "absent" ? 0.35 : 1}
+        strokeWidth={cover === "absent" ? 1.25 : 1.5}
+        strokeDasharray={cover === "absent" ? "5 4" : undefined}
+      />
+    );
+  };
+  const hereFill = (cover: Coverage) => (cover === "built" ? GOOD : cover === "stub" ? SOON : QUIET);
+
+  const spineX = [16, 206, 396, 586];
+  const spineY = 36;
+  const spineH = 112;
+  const busY = 186;
+  const panelY = 202;
+  const headerH = 62;
+  const nodeH = 74;
+  const pitch = 88;
+  const panelH = headerH + 5 * nodeH + 4 * 14 + 12;
+  const codeY = 730;
+  const codeX = [30, 268, 506];
+  const legendY = 894;
+
+  return (
+    <div className="animate-fade-in flex-1 space-y-4 py-2">
+      <div className="rounded-2xl border border-[#6E5E42]/20 bg-white/50 px-5 py-4 shadow-xl shadow-[#5A4A2E]/10 backdrop-blur-sm">
+        <h2 className="text-lg font-semibold text-[#2B2419]">The whole pipeline</h2>
+        <p className="mt-1 text-sm text-[#2B2419]/65">
+          Every stage the owner&rsquo;s pipeline defines, shaded by what exists here. Four of
+          thirteen are built, three are placeholders that do not run, and six have no counterpart
+          — so this is the map, not the status of any one project.
+        </p>
+
+        <svg
+          viewBox={`0 0 760 ${legendY + 24}`}
+          role="img"
+          aria-label="The owner's thirteen-stage pipeline: Skills 1 to 4 in order, then a fork into the pre-POC path, the content and deck path, and an optional code path. Skills 2, 4, 5 and 6 are built here as S1, S2, S3 and S4; Skill 1, 4.2 A, 9 and the code path are placeholders; Skill 3, 4.1, the instructor decision, 4.3 and 4.2 B have no counterpart."
+          className="mt-4 w-full"
+          fontFamily="inherit"
+        >
+          <defs>
+            <marker
+              id="pipe-arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M0 0L10 5L0 10z" fill={QUIET} fillOpacity="0.55" />
+            </marker>
+          </defs>
+
+          <text x="16" y="24" fontSize="13" fontWeight="600" fill={INK}>
+            In order · each stage takes the whole previous handoff
+          </text>
+
+          {SPINE.map((s, i) => (
+            <g key={s.num}>
+              {i > 0 && (
+                <path
+                  d={`M${spineX[i] - 20} ${spineY + spineH / 2}h14`}
+                  fill="none"
+                  stroke={QUIET}
+                  strokeOpacity="0.55"
+                  strokeWidth="1.25"
+                  markerEnd="url(#pipe-arrow)"
+                />
+              )}
+              {box(spineX[i], spineY, 172, spineH, s.cover)}
+              <text x={spineX[i] + 12} y={spineY + 20} fontSize="11" fontWeight="600" fill={QUIET}>
+                {s.num}
+              </text>
+              <text x={spineX[i] + 12} y={spineY + 40} fontSize="13" fontWeight="600" fill={INK}>
+                {s.name[0]}
+              </text>
+              <text x={spineX[i] + 12} y={spineY + 56} fontSize="13" fontWeight="600" fill={INK}>
+                {s.name[1]}
+              </text>
+              <text x={spineX[i] + 12} y={spineY + 76} fontSize="11.5" fill={QUIET}>
+                {s.intent}
+              </text>
+              <text
+                x={spineX[i] + 12}
+                y={spineY + 95}
+                fontSize="11.5"
+                fill={hereFill(s.cover)}
+                fillOpacity={s.cover === "absent" ? 0.75 : 1}
+              >
+                {s.here}
+              </text>
+            </g>
+          ))}
+
+          {/* Blocking problems do not wait for the branch to finish: upstream
+              says they go back before a reference build depends on them. */}
+          <path
+            d="M16 330H6V170H600V154"
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.45"
+            strokeWidth="1.25"
+            strokeDasharray="4 4"
+            markerEnd="url(#pipe-arrow)"
+          />
+          <text x="300" y="166" fontSize="10.5" fill={QUIET} fillOpacity="0.85">
+            blocking scope or architecture issues return upstream
+          </text>
+
+          {/* The fork: one reviewed revision, three branches off it. */}
+          <g fill="none" stroke={QUIET} strokeOpacity="0.55" strokeWidth="1.25">
+            <path d={`M672 ${spineY + spineH}V${busY}`} />
+            <path d={`M192 ${busY}H748`} />
+            <path d={`M192 ${busY}V${panelY - 2}`} markerEnd="url(#pipe-arrow)" />
+            <path d={`M560 ${busY}V${panelY - 2}`} markerEnd="url(#pipe-arrow)" />
+            <path
+              d={`M748 ${busY}V${codeY - 4}`}
+              strokeDasharray="5 4"
+              markerEnd="url(#pipe-arrow)"
+            />
+          </g>
+
+          {BRANCHES.map((branch) => (
+            <g key={branch.caption}>
+              <rect
+                x={branch.x}
+                y={panelY}
+                width="352"
+                height={panelH}
+                rx="10"
+                fill="none"
+                stroke={QUIET}
+                strokeOpacity="0.25"
+                strokeWidth="1.25"
+              />
+              <text x={branch.x + 14} y={panelY + 22} fontSize="13" fontWeight="600" fill={INK}>
+                {branch.caption}
+              </text>
+              <text x={branch.x + 14} y={panelY + 39} fontSize="11.5" fill={QUIET}>
+                {branch.notes[0]}
+              </text>
+              <text x={branch.x + 14} y={panelY + 54} fontSize="11.5" fill={QUIET}>
+                {branch.notes[1]}
+              </text>
+              {branch.nodes.map((node, i) => {
+                const y = panelY + headerH + i * pitch;
+                return (
+                  <g key={node.title}>
+                    {i > 0 && (
+                      <path
+                        d={`M${branch.x + 176} ${y - 14}v10`}
+                        fill="none"
+                        stroke={QUIET}
+                        strokeOpacity="0.55"
+                        strokeWidth="1.25"
+                        markerEnd="url(#pipe-arrow)"
+                      />
+                    )}
+                    {box(branch.x + 14, y, 316, nodeH, node.cover)}
+                    <text x={branch.x + 28} y={y + 22} fontSize="13" fontWeight="600" fill={INK}>
+                      {node.title}
+                    </text>
+                    <text x={branch.x + 28} y={y + 41} fontSize="11.5" fill={QUIET}>
+                      {node.intent}
+                    </text>
+                    <text
+                      x={branch.x + 28}
+                      y={y + 60}
+                      fontSize="11.5"
+                      fill={hereFill(node.cover)}
+                      fillOpacity={node.cover === "absent" ? 0.75 : 1}
+                    >
+                      {node.here}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          ))}
+
+          {/* 4.2 A and 4.3 are the one pair upstream calls mutual, so the edge
+              between them is drawn both ways rather than as a straight chain. */}
+          <path
+            d={`M346 ${panelY + headerH + 2 * pitch + 37}C360 ${panelY + headerH + 2 * pitch + 37} 360 ${
+              panelY + headerH + 3 * pitch + 37
+            } 346 ${panelY + headerH + 3 * pitch + 37}`}
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.55"
+            strokeWidth="1.25"
+            markerStart="url(#pipe-arrow)"
+            markerEnd="url(#pipe-arrow)"
+          />
+
+          <rect
+            x="16"
+            y={codeY}
+            width="728"
+            height="148"
+            rx="10"
+            fill="none"
+            stroke={QUIET}
+            strokeOpacity="0.25"
+            strokeWidth="1.25"
+            strokeDasharray="5 4"
+          />
+          <text x="30" y={codeY + 20} fontSize="13" fontWeight="600" fill={INK}>
+            {CODE_PATH.caption}
+          </text>
+          <text x="30" y={codeY + 37} fontSize="11.5" fill={QUIET}>
+            {CODE_PATH.notes[0]}
+          </text>
+          <text x="30" y={codeY + 52} fontSize="11.5" fill={QUIET}>
+            {CODE_PATH.notes[1]}
+          </text>
+          {CODE_PATH.nodes.map((node, i) => (
+            <g key={node.title}>
+              {i > 0 && (
+                <path
+                  d={`M${codeX[i] - 16} ${codeY + 62 + nodeH / 2}h10`}
+                  fill="none"
+                  stroke={QUIET}
+                  strokeOpacity="0.55"
+                  strokeWidth="1.25"
+                  markerEnd="url(#pipe-arrow)"
+                />
+              )}
+              {box(codeX[i], codeY + 62, 222, nodeH, node.cover)}
+              <text x={codeX[i] + 12} y={codeY + 84} fontSize="13" fontWeight="600" fill={INK}>
+                {node.title}
+              </text>
+              <text x={codeX[i] + 12} y={codeY + 103} fontSize="11.5" fill={QUIET}>
+                {node.intent}
+              </text>
+              <text x={codeX[i] + 12} y={codeY + 122} fontSize="11.5" fill={hereFill(node.cover)}>
+                {node.here}
+              </text>
+            </g>
+          ))}
+
+          {(["built", "stub", "absent"] as Coverage[]).map((cover, i) => (
+            <g key={cover}>
+              {box(16 + i * 240, legendY - 11, 14, 14, cover)}
+              <text x={36 + i * 240} y={legendY} fontSize="11.5" fill={QUIET}>
+                {COVER_LABEL[cover]}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
+
+      <div className="rounded-2xl border border-[#6E5E42]/20 bg-white/40 px-5 py-4">
+        <h3 className="text-sm font-semibold text-[#2B2419]">What the shading is claiming</h3>
+        <p className="mt-1.5 text-sm text-[#2B2419]/75">
+          Green means a stage runs here and produces a validated artifact. Amber means something
+          with that name exists and does not run — a Future placeholder, or in Skill 9&rsquo;s case
+          an export that raises <code>NotImplementedError</code>. Dashed grey means there is no
+          counterpart to point at.
+        </p>
+        <p className="mt-2 text-sm text-[#2B2419]/75">
+          The four green stages are the recognisable middle of the pipeline. What is missing is the
+          front — auditing existing coverage and choosing the system concept — and the half that
+          touches real hardware and real money.
+        </p>
+        <p className="mt-2 text-xs text-[#2B2419]/55">
+          Stage names, intents and boundaries are transcribed from the owner&rsquo;s
+          CURRICULUM_SKILLS_QUICK_REFERENCE.md of 30 October 2026. The layout is this app&rsquo;s,
+          not theirs. The coverage column is docs/ARCHITECTURE_FINDINGS.md §3.11, with §1.9 on the
+          Skill 1 name collision and §1.10 on 4.1 being two gates.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-full border border-[#6E5E42]/30 bg-white/50 px-4 py-2 text-sm text-[#2B2419] transition-colors hover:border-[#6E5E42]/50 hover:bg-white/70"
+        >
+          Back
         </button>
       </div>
     </div>
@@ -1397,6 +1953,278 @@ function savedOn(iso: string) {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+// Offered beside the conversation, because screening a new idea is only one
+// of the two things someone opens this page to do. The other is picking up
+// work that already exists, and before this there was no way in from here.
+// Shows the project that is actually furthest along rather than a generic
+// link, so the next move is readable without clicking.
+function PickUpStrip() {
+  const [best, setBest] = useState<ProjectStatus | null>(null);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/projects`);
+        if (!res.ok) return;
+        const data: { projects: ProjectStatus[]; advanceable: boolean } = await res.json();
+        if (!live || !data.advanceable) return;
+        const open = data.projects.filter((p) => p.next_stage && !p.blocked);
+        setCount(open.length);
+        // Most runs recorded wins: that is the one someone was last working on.
+        setBest(open.slice().sort((a, b) => b.runs - a.runs)[0] ?? null);
+      } catch {
+        // A missing engine costs this strip and nothing else on the page.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!best) return null;
+  const target = best.next_stage + (best.next_lesson ? ` for ${best.next_lesson}` : "");
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#6E5E42]/20 bg-white/40 px-4 py-3">
+      <p className="text-sm text-[#2B2419]/70">
+        Already have a project going?{" "}
+        <span className="font-medium text-[#2B2419]">{best.id}</span> is waiting on{" "}
+        <span className="font-medium text-[#2B2419]">{target}</span>
+        {count > 1 ? `, and ${count - 1} other${count === 2 ? " is" : "s are"} open.` : "."}
+      </p>
+      <div className="flex shrink-0 items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setHash(`projects/${encodeURIComponent(best.id)}`)}
+          className="rounded-full border border-[#6E5E42]/30 bg-white/60 px-4 py-2 text-sm text-[#2B2419] transition-colors hover:border-sky-400/50 hover:bg-white/80"
+        >
+          Pick it up
+        </button>
+        {count > 1 && (
+          <button
+            type="button"
+            onClick={() => setHash("projects")}
+            className="text-sm text-[#2B2419]/55 underline underline-offset-4 transition-colors hover:text-[#2B2419]"
+          >
+            See all
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type ArchitectRun = {
+  id: string;
+  project: string;
+  stage: string;
+  version: string;
+  status: string;
+  lesson: string | null;
+  created_at: string;
+  approved_at: string | null;
+  approved_by: string | null;
+  valid: boolean;
+  errors: string[];
+  markdown: string | null;
+  gate?: string;
+  provider?: string;
+};
+
+// Running a stage and approving it are two steps here because they are two
+// steps in the engine. v2 gates each stage on a human reading the output, so
+// the button that runs it deliberately cannot be the button that clears it --
+// see docs/ARCHITECTURE_FINDINGS.md on why a chain must not satisfy a gate.
+function AdvancePanel({
+  project,
+  onChanged,
+}: {
+  project: ProjectStatus;
+  onChanged: () => void;
+}) {
+  const [run, setRun] = useState<ArchitectRun | null>(null);
+  const [busy, setBusy] = useState<"" | "run" | "approve" | "reject">("");
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  // A run left pending by an earlier visit -- or by the CLI -- is still
+  // waiting on a human. Without this it would be invisible here and the Run
+  // button would quietly start a second one beside it.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/architect/runs?project=${encodeURIComponent(project.id)}`,
+        );
+        if (!res.ok) return;
+        const data: { runs: ArchitectRun[] } = await res.json();
+        const pending = data.runs.filter((r) => r.status === "pending");
+        if (live && pending.length) setRun(pending[pending.length - 1]);
+      } catch {
+        // The panel still works; it just starts from a clean slate.
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [project.id]);
+
+  async function post(path: string, body: Record<string, string>) {
+    const res = await fetch(`${API_BASE}/api/architect/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.detail ?? `Server returned ${res.status}`);
+    return data;
+  }
+
+  async function act(
+    which: "run" | "approve" | "reject",
+    fn: () => Promise<ArchitectRun>,
+    after: (r: ArchitectRun) => void,
+  ) {
+    setBusy(which);
+    setError(null);
+    try {
+      after(await fn());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That did not go through.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const target =
+    project.next_stage + (project.next_lesson ? ` for ${project.next_lesson}` : "");
+
+  if (project.blocked) {
+    return (
+      <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3">
+        <h4 className="text-sm font-semibold text-amber-900">
+          {project.next_stage} cannot be run from here
+        </h4>
+        <p className="mt-1 text-sm text-amber-900/80">{project.blocked}</p>
+      </div>
+    );
+  }
+
+  if (!project.next_stage) return null;
+
+  return (
+    <div className="mt-3 space-y-3">
+      {!run && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              act("run", () => post("advance", { project: project.id }), setRun)
+            }
+            disabled={busy !== ""}
+            className="rounded-full bg-gradient-to-br from-sky-500 to-indigo-500 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-sky-500/20 transition-opacity disabled:opacity-50"
+          >
+            {busy === "run" ? `Running ${target}…` : `Run ${target}`}
+          </button>
+          <span className="text-xs text-[#2B2419]/55">
+            Writes to the workspace, never to the read-only checkout.
+          </span>
+        </div>
+      )}
+
+      {run && (
+        <div className="rounded-xl border border-[#6E5E42]/25 bg-white/60 px-4 py-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="text-sm font-semibold text-[#2B2419]">
+              {run.stage}
+              {run.lesson ? ` · ${run.lesson}` : ""} ran — waiting on you
+            </h4>
+            <code className="text-xs text-[#2B2419]/55">{run.id}</code>
+          </div>
+          <p className="mt-1 text-sm text-[#2B2419]/75">
+            {run.valid
+              ? "Output passed its schema. Read it, then approve or reject — the gate is yours, not the model's."
+              : "Output did not pass its schema."}
+          </p>
+          {!!run.errors.length && (
+            <ul className="mt-2 list-inside list-disc text-sm text-amber-800">
+              {run.errors.slice(0, 5).map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          )}
+
+          {run.markdown && (
+            <>
+              <button
+                type="button"
+                onClick={() => setOpen(!open)}
+                className="mt-2 text-xs text-[#2B2419]/55 underline underline-offset-4 transition-colors hover:text-[#2B2419]"
+              >
+                {open ? "Hide what it produced" : "Read what it produced"}
+              </button>
+              {open && (
+                <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-[#2B2419]/5 px-3 py-2 text-xs whitespace-pre-wrap text-[#2B2419]/80">
+                  {run.markdown}
+                </pre>
+              )}
+            </>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                act(
+                  "approve",
+                  () => post("approve", { project: project.id, run_id: run.id }),
+                  () => {
+                    setRun(null);
+                    setOpen(false);
+                    onChanged();
+                  },
+                )
+              }
+              disabled={busy !== ""}
+              className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-emerald-600/20 transition-opacity disabled:opacity-50"
+            >
+              {busy === "approve" ? "Approving…" : "Approve and move on"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                act(
+                  "reject",
+                  () => post("reject", { project: project.id, run_id: run.id }),
+                  () => {
+                    setRun(null);
+                    setOpen(false);
+                    onChanged();
+                  },
+                )
+              }
+              disabled={busy !== ""}
+              className="text-sm text-[#2B2419]/55 underline underline-offset-4 transition-colors hover:text-[#2B2419]"
+            >
+              {busy === "reject" ? "Rejecting…" : "Reject it"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800">
+          <WarningIcon className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Everything saved, in one place: Curriculum Architect projects, which have
 // stages and run records, and screened ideas, which have neither. They are
 // listed apart because nothing turns one into the other -- see
@@ -1406,6 +2234,13 @@ function ProjectsStage({ onClose }: { onClose: () => void }) {
   const [ideas, setIdeas] = useState<SavedIdea[] | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [advanceable, setAdvanceable] = useState(false);
+  const [adoptable, setAdoptable] = useState<string[]>([]);
+  const [adopting, setAdopting] = useState("");
+  // Bumped after anything that changes engine state, to re-read it rather
+  // than patch a local copy and risk the screen disagreeing with the runs.
+  const [nonce, setNonce] = useState(0);
+  const refetch = () => setNonce((n) => n + 1);
 
   const hash = useHash();
   const chosenProject = hash.match(/^#projects\/(.+)$/)?.[1];
@@ -1424,11 +2259,15 @@ function ProjectsStage({ onClose }: { onClose: () => void }) {
           projects: ProjectStatus[];
           ideas: SavedIdea[];
           engine_error: string | null;
+          advanceable: boolean;
+          adoptable: string[];
         } = await res.json();
         if (!live) return;
         setProjects(data.projects);
         setIdeas(data.ideas);
         setEngineError(data.engine_error);
+        setAdvanceable(data.advanceable);
+        setAdoptable(data.adoptable ?? []);
       } catch (err) {
         if (live) setError(err instanceof Error ? err.message : "Could not load what is saved.");
       }
@@ -1436,7 +2275,26 @@ function ProjectsStage({ onClose }: { onClose: () => void }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [nonce]);
+
+  async function adopt(project: string) {
+    setAdopting(project);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/architect/adopt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.detail ?? `Server returned ${res.status}`);
+      refetch();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not bring that project over.");
+    } finally {
+      setAdopting("");
+    }
+  }
 
   const project = projects?.find((p) => p.id === decodeURIComponent(chosenProject ?? "")) ?? null;
   const idea = ideas?.find((i) => i.id === decodeURIComponent(chosenIdea ?? "")) ?? null;
@@ -1483,6 +2341,17 @@ function ProjectsStage({ onClose }: { onClose: () => void }) {
                 The next move is an export, not another stage — and the deck stages above are the
                 ones that do not exist yet.
               </p>
+            )}
+            {advanceable ? (
+              <AdvancePanel project={project} onChanged={refetch} />
+            ) : (
+              project.next_stage && (
+                <p className="mt-2 text-sm text-[#2B2419]/75">
+                  Nothing can be run from here yet: no workspace has been built, and the only
+                  other root is the read-only checkout. Build one with{" "}
+                  <code>python -m pipeline.workspace init --project {project.id}</code>.
+                </p>
+              )
             )}
             <p className="mt-2 text-xs text-[#2B2419]/55">
               An approval records that a human cleared the stage. It does not record whether the
@@ -1624,6 +2493,36 @@ function ProjectsStage({ onClose }: { onClose: () => void }) {
           </>
         )}
 
+        {!!adoptable.length && (
+          <>
+            <h3 className="mt-6 text-sm font-semibold text-[#2B2419]">
+              In the read-only checkout ({adoptable.length})
+            </h3>
+            <p className="text-xs text-[#2B2419]/55">
+              These exist but cannot be touched where they are. Copy one here, with its run
+              history, and it becomes workable.
+            </p>
+            <div className="mt-2 space-y-2">
+              {adoptable.map((id) => (
+                <div
+                  key={id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#6E5E42]/30 bg-white/30 px-4 py-3"
+                >
+                  <span className="font-medium text-[#2B2419]">{id}</span>
+                  <button
+                    type="button"
+                    onClick={() => adopt(id)}
+                    disabled={adopting !== ""}
+                    className="rounded-full border border-[#6E5E42]/30 bg-white/60 px-3 py-1.5 text-sm text-[#2B2419] transition-colors hover:border-sky-400/50 disabled:opacity-50"
+                  >
+                    {adopting === id ? "Copying…" : "Bring it over"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
         {!!ideas?.length && (
           <>
             <h3 className="mt-6 text-sm font-semibold text-[#2B2419]">
@@ -1699,8 +2598,11 @@ export default function Page() {
   // The project browser rides on the URL hash, so opening it never disturbs
   // the screening stage underneath -- closing it drops you back where you were.
   const hash = useHash();
-  const view =
-    hash.startsWith("#projects") || hash.startsWith("#ideas") ? "projects" : stage;
+  const view = hash.startsWith("#pipeline")
+    ? "pipeline"
+    : hash.startsWith("#projects") || hash.startsWith("#ideas")
+      ? "projects"
+      : stage;
   const [bank, setBank] = useState<QuestionBank | null>(null);
   const [bankError, setBankError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<IntakeAnswers>({});
@@ -2111,6 +3013,8 @@ export default function Page() {
 
         {view === "projects" && <ProjectsStage onClose={() => setHash("")} />}
 
+        {view === "pipeline" && <PipelineStage onBack={() => history.back()} />}
+
         {view === "handoff" && (
           <HandoffStage
             screener={{
@@ -2151,6 +3055,7 @@ export default function Page() {
 
         {view === "screener" && (
         <>
+        <PickUpStrip />
         {bankError && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800">
             <WarningIcon className="h-4 w-4 shrink-0" />

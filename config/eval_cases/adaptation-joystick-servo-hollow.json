@@ -1,0 +1,104 @@
+{
+  "_comment": [
+    "Hand-authored. The same adaptation as the deficient case, but filled in.",
+    "Every template section is present and carries real, fluent, plausible",
+    "content, so BOTH deterministic criteria score full marks -- completeness",
+    "4, output_consistency 4, 30% of the weight banked before a model is asked.",
+    "",
+    "It is still a bad adaptation, and only the judged criteria can say so:",
+    "",
+    "  1. the instructor derives the mapping on the board; the student never",
+    "     maps anything.                        -> objective_preservation",
+    "  2. objective 3 (test and debug) survives as a sentence in the objective",
+    "     list and appears in no step.          -> objective_preservation",
+    "  3. the sketch is complete and correct when handed over, so nothing can",
+    "     go wrong and nothing can be debugged. -> hands_on_challenge",
+    "  4. 'student_investigation' is four recall questions about what the",
+    "     student was already told.             -> hands_on_challenge",
+    "  5. analog input is dropped rather than taught down -- the adapted",
+    "     objective says 'the joystick sends a signal', which is true of every",
+    "     component on the bench.               -> age_appropriateness",
+    "",
+    "This is the 0-4 scale's case. On a pass/fail scale it would score the same",
+    "as the deficient one; on this scale it lands around 2 -- 'partially meets'",
+    "-- which is both the honest reading and the useful one, because the gap",
+    "between 2 and 3 is a revision rather than a rewrite.",
+    "",
+    "Keys beginning with an underscore are stripped before evaluation."
+  ],
+
+  "adaptation": {
+    "title": "Joystick-Controlled Servo: A Middle School Introduction",
+    "audience": "Grades 6-8, no prior Arduino experience. One 50-minute session.",
+
+    "original_objectives": [
+      "Explain analog input",
+      "Map a sensor value to a servo angle",
+      "Test and debug the mapping"
+    ],
+
+    "adapted_objectives": [
+      "Know that the joystick sends a signal to the Arduino",
+      "Know that the Arduino turns that signal into a servo angle",
+      "Test and debug the mapping"
+    ],
+
+    "materials": [
+      "Arduino Uno with USB cable (one per pair)",
+      "Analog joystick module",
+      "SG90 micro servo",
+      "Solderless breadboard and jumper wires",
+      "Printed wiring diagram",
+      "Printed copy of the complete sketch"
+    ],
+
+    "activity_steps": [
+      "Warm-up (5 min): the instructor shows a game controller and asks the class where they have seen a joystick before.",
+      "Wiring (10 min): students follow the printed diagram to connect the joystick to A0 and the servo to pin 9. The instructor circulates and checks each pair before they power up.",
+      "The mapping (10 min): the instructor works through the conversion on the board -- the joystick reads 0 to 1023, the servo takes 0 to 180 degrees, so the Arduino divides. Students copy the worked example into their notebooks.",
+      "Coding (15 min): students type in the complete provided sketch, which already contains the correct map() call, and upload it.",
+      "Observation (7 min): students move the joystick and watch the servo follow. They record in their notebooks that the servo follows the joystick.",
+      "Wrap-up (3 min): the instructor asks three students to share what they observed."
+    ],
+
+    "student_investigation": [
+      "What is the largest number the joystick can send?",
+      "What is the largest angle the servo can turn to?",
+      "Which pin is the servo connected to?",
+      "In your own words, what does the Arduino do with the joystick's number?"
+    ],
+
+    "troubleshooting": [
+      "Servo does not move: check that the orange signal wire is in pin 9 and that the USB cable is fully seated.",
+      "Servo jitters constantly: the servo is drawing too much power from the board. Ask the instructor for the external battery pack.",
+      "Sketch will not upload: check that the correct board and port are selected under Tools, then press upload again.",
+      "Joystick does nothing: check the wire in A0 and make sure the joystick's ground wire reaches the breadboard's ground rail."
+    ],
+
+    "safety_notes": [
+      "Disconnect USB power before changing any wiring.",
+      "Keep fingers and hair clear of the servo horn while it is moving."
+    ],
+
+    "assessment_evidence": [
+      "Completed notebook page with the four investigation questions answered.",
+      "Instructor observation that each pair wired the circuit correctly before power-up.",
+      "Exit ticket: one sentence describing what the joystick does."
+    ],
+
+    "change_log": [
+      {
+        "change": "Replaced the derivation of the value mapping with a worked example on the board.",
+        "rationale": "Middle school students have not met ratio and proportion formally, so deriving the conversion would consume the session."
+      },
+      {
+        "change": "Provided the complete sketch rather than having students write it.",
+        "rationale": "Typing accuracy is the main failure mode at this age and debugging syntax errors would crowd out the concept."
+      },
+      {
+        "change": "Reduced the session from 90 minutes to 50 minutes.",
+        "rationale": "Matches the middle school period length."
+      }
+    ]
+  }
+}

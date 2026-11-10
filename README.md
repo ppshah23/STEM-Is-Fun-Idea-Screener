@@ -277,6 +277,94 @@ sequencing.
    each step's JSON is validated instead of loosely parsed.
 4. Wire up `export_pptx` / `export_worksheet` in `pipeline/io.py`.
 
+## Evaluation: rubrics, a runner, and results a Reviewer Agent can read
+
+Contracts say an output is *shaped* right. They cannot say it is any good.
+`pipeline/rubrics.py` and `pipeline/evaluation.py` are the layer that can.
+
+```
+python -m pipeline.rubrics --list                        # the rubrics and what they judge
+python -m pipeline.rubrics --show curriculum.roadmap     # one rubric's criteria
+python -m pipeline.evaluation --list                     # the suites
+python -m pipeline.evaluation --suite idea-screener-core # free: deterministic checks only
+python -m pipeline.evaluation --suite idea-screener-core --live   # adds the LLM judge
+
+# does each case satisfy the contract its skill promises? (all of them do,
+# including the ones that are wrong -- which is why the rubrics exist)
+python -m pipeline.evaluation --suite idea-screener-core --contract-check
+```
+
+`docs/WEEK3_DEMO.md` walks these commands in the order that makes the argument,
+for showing the framework to someone else.
+
+**Two kinds of criterion.** *Deterministic* ones are named checks over the
+output -- required fields, enums, counts, cross-field agreement, duplicate
+detection, placeholder text. They are local, free, exact and repeatable.
+*Judged* ones are questions put to a model, for everything a checker cannot
+reach: whether a justification is specific to this idea, whether a day's
+activities fit the minutes claimed, whether the materials used are the
+materials bought.
+
+**Without `--live`, judged criteria are recorded as *not evaluated*, not
+scored zero.** A skipped judgement and a failed one are different findings,
+and MOCK_MODE would invent plausible numbers for both. `rubrics.score()`
+leaves unevaluated criteria out of the weighted mean and reports how much of
+the rubric's weight actually ran.
+
+**Rubrics are config, versioned, and the version travels with every score.**
+They live in `config/rubrics/` for the same reason `config/chains/` does:
+what counts as a good roadmap belongs to whoever owns the curriculum, and
+they must be able to change it, and see that they changed it, without a
+release. A score without its ruler cannot be compared to anything.
+
+**A rubric declares its own scale.** By default a criterion scores 0..1,
+which suits criteria that mostly pass or fail. A rubric that wants graded
+judgement declares anchors instead, and everything else -- the threshold, a
+criterion's floor -- is then expressed on that scale:
+
+```json
+"scale": {"max": 4, "anchors": {
+  "0": "missing or wrong",   "1": "major deficiencies",
+  "2": "partially meets",    "3": "meets with minor issues",
+  "4": "strong"}}
+```
+
+The anchors are not decoration: they are handed to the judge in place of
+"score this out of four", because the difference between a 2 and a 3 is only
+reproducible if someone wrote down what each one means.
+`config/rubrics/grade_level.adaptation.json` is the worked example from the
+Architecture Decision Board, implemented.
+
+**Three ways a criterion can sink a case**, in rising severity. `minimum: 3`
+-- this criterion must clear 3 whatever the mean says. `blocking: true` --
+shorthand for full marks, for the things no amount of good prose redeems: an
+output that violates its own contract, or one still carrying `[MOCK_MODE]`
+text, is not a good output with one flaw. `threshold.critical_below: 1` --
+rubric-wide, so a zero anywhere fails the case however it was weighted.
+Together they express a rule like the worked example's *weighted >= 3.0/4
+AND objective preservation >= 3 AND no critical failure.*
+
+**A check that cannot run fails the suite at load.** A criterion whose `args`
+name the wrong key does not crash -- the check reads nothing, finds nothing
+wrong, and reports full marks, which is the worst bug this framework can
+have. `evaluation.check_errors()` validates every deterministic criterion's
+args against what its check needs before any case is scored.
+
+**Cases are real saved runs by default.** `config/eval_suites/` points at
+files in `output/ideas/` and `output/roadmaps/`, so the suite evaluates
+artifacts that actually happened rather than ones written to pass. A case can
+also carry `"expect": "fail"` -- a deliberately flawed output where the
+failure *is* the assertion. If the rubric passes it, the rubric is what is
+broken, and the run says so. `config/eval_cases/` holds the hand-authored
+ones, each listing its planted defects and which criterion should catch each.
+
+**Results** go to `output/evaluations/<id>/` (gitignored): `result.json` for
+machines, `report.md` for people, a redacted copy of every input and output,
+and one line appended to `index.jsonl`. Each case records the skill version,
+the skill fingerprint, the rubric stamp, every criterion's score and
+evidence, and a `findings` list of what to fix. That JSON is the interface a
+Reviewer Agent reads later.
+
 ## Alternate pipeline: curriculum_developer_tool_v2 bridge
 
 `pipeline/orchestrator_v2.py` and `pipeline/v2_bridge.py` are a **second,
@@ -355,3 +443,36 @@ Projects and runs created this way live inside the v2 checkout's own
 `content/projects/` and `runs/` folders (both gitignored there), so running
 this never touches this repo's `data/` or `output/`, and never touches v2's
 tracked files either.
+
+### Advancing a project without writing into v2
+
+The paragraph above is about v2's *tracked* files. The decision on this
+project is stronger than that -- the v2 checkout is read-only, tracked or not
+-- which left no way to advance a stage, because the engine writes project
+packs and run records under whatever root it reads its guidance from.
+
+`pipeline/workspace.py` builds a second root here instead. v2's `content/`
+and `platform/schemas/` are inputs and get copied in; `content/projects/` and
+`runs/` are outputs and stay here. The copy is one-directional.
+
+```
+python -m pipeline.workspace init --project night_light   # bring a project over with its runs
+python -m pipeline.workspace status                       # both roots, and what each holds
+
+python -m pipeline.orchestrator_v2 --workspace seed-fixture S3 --project night_light --lesson lesson2
+python -m pipeline.orchestrator_v2 --workspace run-skill    S3 --project night_light --lesson lesson2
+python -m pipeline.orchestrator_v2 --workspace approve-run  --project night_light <run_id>
+```
+
+`--workspace` has to be given before the subcommand: it rebinds
+`v2_bridge.V2_ROOT`, which otherwise freezes at import time. `--workspace-path`
+points at a workspace somewhere other than `./workspace`.
+
+A rebuild refreshes the copied guidance and leaves project packs alone, so
+work done here survives it; `init --refresh` is what discards a pack and takes
+the source checkout's copy again. The tree is gitignored -- it is derived from
+a checkout we do not own, so it is rebuilt rather than committed.
+
+Everything else still reads the v2 checkout by default, including the
+`/api/projects` endpoint behind the web UI. Export `CURRICULUM_V2_ROOT` to
+point those at the workspace too.

@@ -1,0 +1,46 @@
+{
+  "_comment": [
+    "The worked example's own deficient output, from the Architecture Decision",
+    "Board document:",
+    "",
+    "  'Students copy a provided Arduino sketch and observe the servo move.",
+    "   The instructor explains that a joystick controls the motor.'",
+    "",
+    "That sentence is the whole adaptation. Written out against the expected",
+    "template it is mostly holes, which is the point -- this is the case the",
+    "deterministic half should kill on its own, before any model is asked:",
+    "",
+    "  troubleshooting and assessment_evidence are empty  -> completeness 0",
+    "  student_investigation and change_log are missing   -> output_consistency 0",
+    "  a 0 on any criterion                               -> critical failure",
+    "",
+    "Keys beginning with an underscore are stripped before evaluation."
+  ],
+
+  "adaptation": {
+    "title": "Joystick and Servo (Middle School)",
+    "audience": "Middle school",
+    "original_objectives": [
+      "Explain analog input",
+      "Map a sensor value to a servo angle",
+      "Test and debug the mapping"
+    ],
+    "adapted_objectives": [
+      "Understand that a joystick controls a motor"
+    ],
+    "materials": [
+      "Arduino Uno",
+      "Joystick module",
+      "Servo motor",
+      "Jumper wires"
+    ],
+    "activity_steps": [
+      "The instructor explains that a joystick controls the motor.",
+      "Students copy the provided Arduino sketch into the editor.",
+      "Students upload the sketch and observe the servo move.",
+      "Students answer the question: did the servo move?"
+    ],
+    "troubleshooting": [],
+    "assessment_evidence": []
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "_comment": [
+    "A deliberately flawed roadmap, written by hand for the evaluation suite.",
+    "It is schema-valid, reads fluently, and carries no placeholder text, so",
+    "every structural gate this repo had before the rubrics would pass it.",
+    "The defects are the ones a reader notices and a contract cannot:",
+    "",
+    "  1. total_sessions says 5; there are 4 days.           -> counts_match",
+    "  2. days 2 and 3 share a title.                        -> days_are_distinct",
+    "  3. the plan is schema-valid throughout, so the contract",
+    "     check and the sourceable-parts check both pass.      -> nothing catches it",
+    "  4. day 1 packs a full solder-and-test build into 45   -> activities_fit_the_minutes (judged)",
+    "     minutes with beginners.",
+    "  5. the days use a multimeter and heat-shrink that     -> materials_match_the_shopping_list (judged)",
+    "     the shopping list never buys.",
+    "  6. the open questions restate the plan.               -> open_questions_are_real (judged)",
+    "",
+    "Keys beginning with an underscore are stripped before evaluation."
+  ],
+
+  "roadmap": {
+    "title": "Build a Desk Lamp: A Five-Session Soldering and Circuits Unit",
+    "total_sessions": 5,
+    "session_length_minutes": 45,
+    "duration_summary": "Five 45-minute sessions for a class of 20 beginners, building a switched LED desk lamp from a kit of parts and finishing with a short showcase.",
+
+    "days": [
+      {
+        "day": 1,
+        "title": "Solder the lamp and test it",
+        "summary": "Students learn soldering technique, assemble the full LED board, wire the switch and the power lead, and test the finished lamp before packing away.",
+        "key_activities": [
+          "Soldering safety briefing and iron handling practice on scrap board",
+          "Solder six LEDs, six resistors and the switch to the board",
+          "Wire the power lead and insulate every joint with heat-shrink",
+          "Test continuity with a multimeter and debug any cold joints",
+          "Clean down the benches and store irons"
+        ],
+        "materials": [
+          "Soldering iron and stand",
+          "Solder and solder wick",
+          "LED board kit",
+          "Heat-shrink tubing",
+          "Multimeter"
+        ]
+      },
+      {
+        "day": 2,
+        "title": "Make it brighter",
+        "summary": "Students measure the current through one LED, work out why the lamp is dimmer than expected, and swap resistors to change the brightness.",
+        "key_activities": [
+          "Measure forward voltage across an LED",
+          "Calculate the resistor value for a target current",
+          "Swap one resistor and compare the result"
+        ],
+        "materials": ["Assembled lamp", "Resistor assortment", "Multimeter"]
+      },
+      {
+        "day": 3,
+        "title": "Make it brighter",
+        "summary": "Students repeat the brightness measurement with the remaining LEDs and record the readings in a table.",
+        "key_activities": [
+          "Measure each remaining LED",
+          "Record readings in the class table",
+          "Compare results between benches"
+        ],
+        "materials": ["Assembled lamp", "Multimeter", "Recording sheet"]
+      },
+      {
+        "day": 4,
+        "title": "Showcase",
+        "summary": "Students mount the board in the printed housing, write a short card explaining their resistor choice, and present the finished lamp.",
+        "key_activities": [
+          "Mount the board in the housing",
+          "Write the explanation card",
+          "Present to the class"
+        ],
+        "materials": ["Printed housing", "Screws", "Index cards"]
+      }
+    ],
+
+    "open_questions": [
+      "Will the lamps be built over five sessions?",
+      "Should students solder the LEDs?",
+      "Is a showcase planned for the last session?"
+    ],
+
+    "shopping_list": [
+      {
+        "name": "5mm red LED, pack of 100",
+        "url": "https://www.sparkfun.com/products/12062",
+        "note": "Six per lamp plus spares for failed joints."
+      },
+      {
+        "name": "Carbon film resistor assortment, 1/4W",
+        "url": "https://www.sparkfun.com/products/10969",
+        "note": "Needed for the brightness work on days 2 and 3."
+      },
+      {
+        "name": "SPST toggle switch",
+        "url": "https://www.sparkfun.com/products/9276",
+        "note": "One per lamp."
+      },
+      {
+        "name": "Lead-free solder, 0.8mm",
+        "url": "https://www.sparkfun.com/products/9325",
+        "note": "One reel per four benches."
+      },
+      {
+        "name": "3D-printed lamp housing",
+        "url": "https://www.thingiverse.com/thing:763622",
+        "note": "Printed in-house from the shared STL."
+      },
+      {
+        "name": "USB-A power lead with bare ends",
+        "url": "https://www.sparkfun.com/products/11301",
+        "note": "One per lamp."
+      }
+    ]
+  }
+}

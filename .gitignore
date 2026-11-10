@@ -30,3 +30,13 @@ output/executions/*
 !output/executions/.gitkeep
 output/architect_intake/*
 !output/architect_intake/.gitkeep
+
+# Evaluation results: generated per run, and they carry copies of skill
+# output. Rubrics, suites and cases are config and ARE committed.
+output/evaluations/*
+!output/evaluations/.gitkeep
+
+# Curriculum Architect workspace: a writable copy of v2's roots, so a stage can
+# advance without writing into the read-only checkout. Derived, so rebuilt
+# rather than committed -- python -m pipeline.workspace init --project <slug>
+workspace/

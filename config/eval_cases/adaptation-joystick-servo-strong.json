@@ -1,0 +1,119 @@
+{
+  "_comment": [
+    "Hand-authored, and the counterweight to the other two: the same source",
+    "activity adapted the way the worked example says it should be.",
+    "",
+    "A rubric that only ever fails things has not been shown to discriminate,",
+    "and a rubric with no passing case cannot tell you whether 3.0 is the",
+    "right bar or just a high one. This case exists to be passed.",
+    "",
+    "What it does differently from the hollow case:",
+    "",
+    "  - the mapping is DISCOVERED (predict, test, record, find the pattern)",
+    "    instead of derived on the board, so objective 2 is exercised by the",
+    "    student rather than demonstrated at them.",
+    "  - the sketch ships with the mapping line left blank and one deliberate",
+    "    off-by-a-lot default, so there is something real to debug: objective",
+    "    3 appears in the steps, not only in the objective list.",
+    "  - analog input is taught down rather than dropped -- 'a dial that",
+    "    reports where it is pointing, as a number from 0 to 1023' is the",
+    "    concept at middle school reading level, not a weaker claim.",
+    "",
+    "It is not flawless, and should not be: 50 minutes is tight for step 5,",
+    "and a judge that gives this a 4 on everything is being generous.",
+    "Expect roughly 3-4 per criterion.",
+    "",
+    "Keys beginning with an underscore are stripped before evaluation."
+  ],
+
+  "adaptation": {
+    "title": "Teaching a Servo to Follow a Joystick: Middle School Adaptation",
+    "audience": "Grades 6-8, no prior Arduino experience. Two 50-minute sessions.",
+
+    "original_objectives": [
+      "Explain analog input",
+      "Map a sensor value to a servo angle",
+      "Test and debug the mapping"
+    ],
+
+    "adapted_objectives": [
+      "Explain, in their own words, that the joystick is a dial that reports where it is pointing as a number from 0 to 1023, and show that the number changes smoothly rather than only switching on and off.",
+      "Find the relationship between joystick numbers and servo angles by testing pairs and recording them, then predict a servo angle for a joystick number they have not tried yet.",
+      "Diagnose a servo that moves backwards, or that only uses part of its range, and fix it by changing the mapping."
+    ],
+
+    "materials": [
+      "Arduino Uno with USB cable (one per pair)",
+      "Analog joystick module",
+      "SG90 micro servo with a paper pointer taped to the horn",
+      "Solderless breadboard and jumper wires",
+      "Printed wiring diagram",
+      "Protractor sheet taped to the desk under the servo pointer",
+      "Starter sketch with the mapping line left blank",
+      "Prediction table handout"
+    ],
+
+    "activity_steps": [
+      "Session 1, warm-up (5 min): in pairs, students turn a volume knob and a light switch and sort them into 'reports how far' and 'reports on or off'. Name the first kind analog.",
+      "Session 1, wiring (12 min): students follow the diagram to connect the joystick to A0 and the servo to pin 9. The instructor checks each circuit before power-up.",
+      "Session 1, reading the dial (18 min): students upload the reader sketch, open the serial monitor, and move the joystick slowly. They record the number at full left, centre, and full right, and answer: does it jump, or does it slide? This is where analog input is established, from their own readings.",
+      "Session 1, the prediction table (15 min): using the paper pointer and the protractor sheet, students hand-turn the servo to 0, 90 and 180 degrees and write the joystick number they think should produce each. They keep the table for session 2.",
+      "Session 2, finding the rule (20 min): students fill the blank line in the starter sketch with their own best guess at the conversion, upload it, and test it against their prediction table. Most first guesses are wrong in an informative way -- too small a range, or reversed. They revise and re-upload until the pointer reaches both ends.",
+      "Session 2, the planted bug (15 min): the instructor hands out a second sketch whose mapping sends 0-1023 to 0-30 degrees. Students must say what the servo will do BEFORE uploading it, then upload, then fix it. Pairs who finish early get the reversed version.",
+      "Session 2, share-out (10 min): two pairs show their working mapping and explain in their own words what the number does on the way to becoming an angle.",
+      "Session 2, exit (5 min): each student writes one sentence predicting the servo angle for a joystick reading of 768."
+    ],
+
+    "student_investigation": [
+      "Does the joystick number slide or jump? What does that tell you about the difference between the joystick and a push button?",
+      "Before you upload: your mapping sends 0-1023 to 0-30 degrees. What will the pointer do? Write your prediction down, then test it.",
+      "Your partner's servo moves the opposite way to yours. You both have working code. What is different, and how would you check?",
+      "Predict the servo angle for a joystick reading of 768. Then test it. If you were wrong, was your rule wrong or your arithmetic?"
+    ],
+
+    "troubleshooting": [
+      "Pointer only sweeps a small part of the protractor: the mapping's output range is too narrow. Have students compare their line to their prediction table rather than correcting it for them.",
+      "Pointer moves the wrong way: the output range is reversed. Ask what would happen if the two output numbers swapped, then let them try it.",
+      "Serial monitor shows a frozen number: the joystick's signal wire is in the wrong pin, or in a digital pin instead of A0.",
+      "Servo jitters at the ends of its travel: the servo is being asked for an angle past its limit. Ask the student what their mapping produces at a joystick reading of 1023.",
+      "Servo twitches continuously under USB power: move the servo to the external battery pack and share the ground."
+    ],
+
+    "safety_notes": [
+      "Disconnect USB power before changing any wiring.",
+      "Keep fingers and hair clear of the servo horn while it is moving.",
+      "The servo horn can pinch -- tape the paper pointer on rather than holding it."
+    ],
+
+    "assessment_evidence": [
+      "The completed prediction table, which shows whether the student found a relationship or copied one.",
+      "The student's own mapping line, kept across both drafts, so the revision is visible.",
+      "Their written prediction for the planted bug, recorded before upload -- this is the evidence for objective 3, since a correct prediction cannot be produced by trial and error.",
+      "Exit ticket: the predicted angle for a reading of 768, with reasoning.",
+      "Instructor observation checklist: did the pair diagnose the reversed servo without being told the answer?"
+    ],
+
+    "change_log": [
+      {
+        "change": "Replaced the algebraic derivation of the value mapping with a measure-and-predict table.",
+        "rationale": "Ratio is not yet formal at this age, but the relationship is discoverable by measurement. Objective 2 is preserved because the student still has to find and apply the rule -- only the route to it changed."
+      },
+      {
+        "change": "Left the mapping line blank in the starter sketch instead of providing a complete one.",
+        "rationale": "Handing over working code removes the only thing that can be debugged, which would drop objective 3 entirely. Blanking one line keeps typing load low while keeping the challenge."
+      },
+      {
+        "change": "Added a deliberately wrong second sketch with a predict-before-upload step.",
+        "rationale": "Guarantees a debugging episode for every pair rather than only the ones who happen to make a mistake, and the written prediction is what makes objective 3 assessable."
+      },
+      {
+        "change": "Added the paper pointer and protractor sheet.",
+        "rationale": "Makes servo angle physically readable so students can compare prediction to result without trusting the serial monitor."
+      },
+      {
+        "change": "Split one 90-minute session into two 50-minute sessions.",
+        "rationale": "Matches the middle school period length. Session 1 ends with the prediction table, which is a usable stopping point."
+      }
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "suite": "idea-screener-core",
+  "version": "1.0.0",
+  "description": "The two Idea Screener skills that have output contracts and a body of real saved output: idea.feasibility and curriculum.roadmap. Cases are actual runs from output/, not written to pass, plus one hand-authored flawed roadmap. Three cases are expected to fail; a run where they do not is a broken rubric, not a good day.",
+
+  "cases": [
+    {
+      "id": "feasibility-rc-car",
+      "skill": "idea.feasibility",
+      "rubric": "idea.feasibility",
+      "expect": "pass",
+      "reference": true,
+      "reviewed_by": "ppshah23",
+      "reviewed_on": "2026-11-05",
+      "notes": "A live screen of a well-specified idea from someone who says they know the domain. Verdict feasible_with_changes at 77. Kept as the reference for what a good screen looks like.",
+      "source": {
+        "kind": "saved",
+        "path": "output/ideas/20261103T000631Z_i-want-to-make-a-rc.json",
+        "output_path": "assessment",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "feasibility-coffee-bean-scale",
+      "skill": "idea.feasibility",
+      "rubric": "idea.feasibility",
+      "expect": "pass",
+      "reference": true,
+      "reviewed_by": "ppshah23",
+      "reviewed_on": "2026-11-05",
+      "notes": "A second live screen, different domain and a lower score, so the suite is not tuned to one idea.",
+      "source": {
+        "kind": "saved",
+        "path": "output/ideas/20261102T222107Z_please-build-me-a-coffee-bean.json",
+        "output_path": "assessment",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "feasibility-no-information",
+      "skill": "idea.feasibility",
+      "rubric": "idea.feasibility",
+      "expect": "pass",
+      "notes": "The idea text was 'idk'. The screen correctly returns not_feasible at 15. A negative verdict is still a good screen, and this case exists so the rubric cannot be mistaken for one that rewards optimism.",
+      "source": {
+        "kind": "saved",
+        "path": "output/ideas/20261007T165211Z_idk.json",
+        "output_path": "assessment",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "feasibility-mocked-run",
+      "skill": "idea.feasibility",
+      "rubric": "idea.feasibility",
+      "expect": "fail",
+      "notes": "A real saved run made in MOCK_MODE. Schema-perfect, semantically empty. This is the failure the contract layer cannot see, so it is the one the rubric most has to catch.",
+      "source": {
+        "kind": "saved",
+        "path": "output/ideas/20261007T162642Z_a-self-watering-plant.json",
+        "output_path": "assessment",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "roadmap-rc-car",
+      "skill": "curriculum.roadmap",
+      "rubric": "curriculum.roadmap",
+      "expect": "pass",
+      "reference": true,
+      "reviewed_by": "ppshah23",
+      "reviewed_on": "2026-11-05",
+      "notes": "Five sessions, five days, nineteen sourced parts. The reference for a roadmap that holds together.",
+      "source": {
+        "kind": "saved",
+        "path": "output/roadmaps/20261103T001138Z_i-want-to-make-a-rc.json",
+        "output_path": "roadmap",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "roadmap-coffee-bean-scale",
+      "skill": "curriculum.roadmap",
+      "rubric": "curriculum.roadmap",
+      "expect": "pass",
+      "reference": true,
+      "reviewed_by": "ppshah23",
+      "reviewed_on": "2026-11-05",
+      "notes": "A second live roadmap, same shape, different domain and a shorter parts list.",
+      "source": {
+        "kind": "saved",
+        "path": "output/roadmaps/20261102T222930Z_please-build-me-a-coffee-bean.json",
+        "output_path": "roadmap",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "roadmap-mocked-run",
+      "skill": "curriculum.roadmap",
+      "rubric": "curriculum.roadmap",
+      "expect": "fail",
+      "notes": "Another real MOCK_MODE artifact. It claims 81 sessions and describes two days, which is both the placeholder failure and the arithmetic one in a single file.",
+      "source": {
+        "kind": "saved",
+        "path": "output/roadmaps/20260925T175629Z_a-motion-activated-arduino-night-light.json",
+        "output_path": "roadmap",
+        "input_path": "idea"
+      }
+    },
+    {
+      "id": "roadmap-soldering-lamp-flawed",
+      "skill": "curriculum.roadmap",
+      "rubric": "curriculum.roadmap",
+      "expect": "fail",
+      "notes": "Hand-authored. Schema-valid, fluent, no placeholder text, so every gate this repo had before the rubrics passes it. Wrong in five specific ways listed in the case file. The mocked cases prove the rubric catches obvious rubbish; this one proves it catches a draft that looks finished.",
+      "source": {
+        "kind": "inline",
+        "path": "flawed-roadmap-soldering-lamp.json",
+        "output_path": "roadmap"
+      }
+    }
+  ]
+}
