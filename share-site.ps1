@@ -14,12 +14,20 @@
 
   Usage:  .\share-site.ps1            # build if needed, then serve
           .\share-site.ps1 -Rebuild   # force a fresh production build
+          .\share-site.ps1 -Stop      # un-publish after a crash (see below)
   Stop with Ctrl+C.
+
+  Ctrl+C unpublishes on the way out, but a hard kill -- closing the window,
+  logging off, or the session that launched it going away -- skips that. Funnel
+  then keeps advertising the address with nothing listening behind it, and
+  testers get "502 Bad Gateway" instead of a site that is simply offline.
+  Re-running the script heals it; `-Stop` clears it without starting anything.
 #>
 param(
   [int]$BackendPort = 8001,
   [int]$WebPort = 3000,
-  [switch]$Rebuild
+  [switch]$Rebuild,
+  [switch]$Stop
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +38,16 @@ $py = Join-Path $root ".venv\Scripts\python.exe"
 $tsCmd = Get-Command tailscale -ErrorAction SilentlyContinue
 if ($tsCmd) { $ts = $tsCmd.Source } else { $ts = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe" }
 if (-not (Test-Path $ts)) { throw "tailscale not found at $ts" }
+
+# Handled before any other check: the whole point of -Stop is to clean up after
+# a run that died badly, so it must not depend on the venv, .env.local or the
+# ports being in any particular state.
+if ($Stop) {
+  & $ts funnel --https=443 off 2>&1 | Out-Null
+  Write-Host "Funnel off. The public address no longer answers." -ForegroundColor Yellow
+  exit 0
+}
+
 if (-not (Test-Path $py)) { throw "Python venv not found at $py" }
 
 # Credentials are read from web/.env.local so this script never becomes a

@@ -23,6 +23,20 @@ The link never changes, so send it once and reuse it. `Ctrl+C` takes the site
 offline (the script switches Funnel back off on its way out); run the script
 again to bring the same address back up.
 
+### If testers report "502 Bad Gateway"
+
+That means Funnel is still publishing the address but nothing is listening
+behind it — the script was killed hard (window closed, logged off, or the
+session that launched it ended) and so never got to unpublish. It is not a
+Tailscale fault and not a code fault.
+
+```powershell
+.\share-site.ps1          # bring the site back up, or
+.\share-site.ps1 -Stop    # unpublish, so the address stops answering at all
+```
+
+Prefer `Ctrl+C` over closing the window, and a 502 will not happen.
+
 ## How it fits together
 
 ```
